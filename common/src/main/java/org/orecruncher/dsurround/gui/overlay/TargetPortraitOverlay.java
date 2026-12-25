@@ -5,7 +5,7 @@ package org.orecruncher.dsurround.gui.overlay;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.Hud;
+import net.minecraft.client.gui.Gui;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.core.Holder;
@@ -194,7 +194,7 @@ public final class TargetPortraitOverlay extends AbstractOverlay {
         for (int i = 0; i < count; i++) {
             int x = i * (BADGE_SIZE + BADGE_GAP);
             context.blitSprite(RenderPipelines.GUI_TEXTURED, BADGE_BACKGROUND, x, BADGES_TOP, BADGE_SIZE, BADGE_SIZE);
-            context.blitSprite(RenderPipelines.GUI_TEXTURED, Hud.getMobEffectSprite(this.badges.get(i)), x + BADGE_ICON_INSET,
+            context.blitSprite(RenderPipelines.GUI_TEXTURED, Gui.getMobEffectSprite(this.badges.get(i)), x + BADGE_ICON_INSET,
                     BADGES_TOP + BADGE_ICON_INSET, BADGE_SIZE - BADGE_ICON_INSET * 2, BADGE_SIZE - BADGE_ICON_INSET * 2);
         }
         pose.popMatrix();

@@ -125,7 +125,7 @@ public class DropMeshesTests {
 
     private static final TextureAtlasSprite[] NO_DUST = new TextureAtlasSprite[0];
     private static final DropMeshes.Style STYLE = new DropMeshes.Style(List.of(), 1, NO_DUST, DropScales.USUAL,
-            RainColor.ofTint(15), null, false);
+            RainColor.ofTint(15), null);
 
     private static DropMeshes.Sources sources(PrecipitationField field) {
         return new DropMeshes.Sources(field, new SnowFlecks(10), new WindowStreaks(10), new DampSpots(10));
@@ -136,7 +136,7 @@ public class DropMeshesTests {
         var sources = sources(new PrecipitationField(10));
         var view = new PrecipitationRenderer.View(VIEW.position(), new Vector3f(VIEW.left()), new Vector3f(VIEW.up()),
                 new Vector3f(VIEW.look()));
-        var style = new DropMeshes.Style(STYLE.snowflakes(), 1, NO_DUST, new DropScales(1F, 1F), RainColor.ofTint(15), null, false);
+        var style = new DropMeshes.Style(STYLE.snowflakes(), 1, NO_DUST, new DropScales(1F, 1F), RainColor.ofTint(15), null);
         var built = new DropMeshes.Request(sources, VIEW, 0.5F, STYLE);
         assertNull(built.mismatch(new DropMeshes.Request(new DropMeshes.Sources(sources.field(), sources.flecks(),
                 sources.streaks(), sources.spots()), view, 0.5F, style)));
@@ -163,7 +163,7 @@ public class DropMeshesTests {
         assertEquals(DropMeshes.Behind.PARTIAL_TICK, mismatch.kind());
         assertEquals("0.5 to 0.75", mismatch.detail());
 
-        var bigger = new DropMeshes.Style(STYLE.snowflakes(), 1, NO_DUST, new DropScales(2F, 1F), STYLE.rainColor(), null, false);
+        var bigger = new DropMeshes.Style(STYLE.snowflakes(), 1, NO_DUST, new DropScales(2F, 1F), STYLE.rainColor(), null);
         mismatch = built.mismatch(new DropMeshes.Request(sources, VIEW, 0.5F, bigger));
         assertNotNull(mismatch);
         assertEquals(DropMeshes.Behind.SETTINGS, mismatch.kind());
@@ -173,25 +173,6 @@ public class DropMeshesTests {
         assertNotNull(mismatch);
         assertEquals(DropMeshes.Behind.OTHER_SOURCES, mismatch.kind());
         assertEquals("the snow flecks replaced", mismatch.detail());
-    }
-
-    @Test
-    void aFrameBuiltForTheGpuIsRebuiltWhenDrawnOnTheCpu() {
-        // Built ahead for the GPU (packed, no quads), then drawn by the CPU (a GPU pipeline failed in between): it has
-        // to be rebuilt, not drawn empty
-        var meshes = new DropMeshes(new RecordingLog());
-        var sources = sources(raining());
-        var camera = new TurnedCamera(0F, 0F);
-        var gpu = new DropMeshes.Style(STYLE.snowflakes(), 1, NO_DUST, STYLE.scales(), STYLE.rainColor(), null, true);
-        meshes.begin(sources, camera, 0.5F, gpu, Runnable::run);
-        meshes.await();
-        var view = PrecipitationRenderer.View.of(camera);
-        assertNull(meshes.mismatch(DropMeshes.Kind.DROPS, new DropMeshes.Request(sources, view, 0.5F, gpu)));
-        var mismatch = meshes.mismatch(DropMeshes.Kind.DROPS, new DropMeshes.Request(sources, view, 0.5F, STYLE));
-        assertNotNull(mismatch);
-        assertEquals(DropMeshes.Behind.SETTINGS, mismatch.kind());
-        assertTrue(mismatch.detail().contains("GPU"), mismatch.detail());
-        meshes.discard();
     }
 
     @Test

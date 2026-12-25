@@ -46,7 +46,7 @@ final class SkyEffects {
     static float visibility(Level level, FogHandler fogHandler) {
         if (level.dimensionType().skybox() != DimensionType.Skybox.OVERWORLD)
             return 0F;
-        if (GameUtils.getMC().gameRenderer.mainCamera().getFluidInCamera() != FogType.NONE)
+        if (GameUtils.getMC().gameRenderer.getMainCamera().getFluidInCamera() != FogType.NONE)
             return 0F;
         if (IrisCompat.isShaderPackInUse())
             return 0F;

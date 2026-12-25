@@ -69,7 +69,7 @@ public class FrostFacesTests {
 
         @Override
         public boolean frosts(BlockState state) {
-            return state.is(Blocks.GLASS) || state.is(Blocks.GLASS_PANE) || state.is(Blocks.STAINED_GLASS.red());
+            return state.is(Blocks.GLASS) || state.is(Blocks.GLASS_PANE) || state.is(Blocks.RED_STAINED_GLASS);
         }
 
         @Override

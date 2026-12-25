@@ -3,21 +3,19 @@
 
 package org.orecruncher.dsurround.effects;
 
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
+import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.renderpearl.api.GpuFormat;
-import com.mojang.renderpearl.api.commands.RenderPass;
-import com.mojang.renderpearl.api.commands.RenderPassDescriptor;
-import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
-import com.mojang.renderpearl.api.textures.GpuTextureView;
+import com.mojang.blaze3d.textures.GpuTextureView;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import org.jetbrains.annotations.Nullable;
-import org.joml.Vector4fc;
 import org.orecruncher.dsurround.Constants;
 
-import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.OptionalInt;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -44,7 +42,7 @@ public final class ScreenPasses {
                 .withLocation(Constants.asId(location))
                 .withVertexShader(Constants.asId(vertexShader))
                 .withFragmentShader(Constants.asId(fragmentShader))
-                .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
+                .withVertexFormat(DefaultVertexFormat.EMPTY, VertexFormat.Mode.TRIANGLES)
                 .withCull(false);
     }
 
@@ -54,7 +52,7 @@ public final class ScreenPasses {
      * @param clear what the target is cleared to first; empty to draw over what is there
      * @param bind  binds what the pipeline reads: its uniform blocks and textures, and the defaults if it uses them
      */
-    public static void draw(Supplier<String> label, GpuTextureView color, Optional<Vector4fc> clear, RenderPipeline pipeline,
+    public static void draw(Supplier<String> label, GpuTextureView color, OptionalInt clear, RenderPipeline pipeline,
                             Consumer<RenderPass> bind) {
         draw(label, color, clear, pipeline, 3, bind);
     }
@@ -63,26 +61,13 @@ public final class ScreenPasses {
      * The same, with as many vertices as the vertex shader makes its triangles from (two triangles over part of the
      * screen, say), rather than the one triangle over all of it
      */
-    public static void draw(Supplier<String> label, GpuTextureView color, Optional<Vector4fc> clear, RenderPipeline pipeline,
+    public static void draw(Supplier<String> label, GpuTextureView color, OptionalInt clear, RenderPipeline pipeline,
                             int vertices, Consumer<RenderPass> bind) {
         try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(label, color, clear, null, OptionalDouble.empty())) {
-            draw(pass, pipeline, vertices, bind);
+            pass.setPipeline(pipeline);
+            bind.accept(pass);
+            pass.draw(0, vertices);
         }
-    }
-
-    /**
-     * Draws a screen pass as {@code descriptor} sets it out: for more than one color target, or a render area
-     */
-    public static void draw(RenderPassDescriptor descriptor, RenderPipeline pipeline, Consumer<RenderPass> bind) {
-        try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(descriptor)) {
-            draw(pass, pipeline, 3, bind);
-        }
-    }
-
-    private static void draw(RenderPass pass, RenderPipeline pipeline, int vertices, Consumer<RenderPass> bind) {
-        pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline));
-        bind.accept(pass);
-        pass.draw(vertices, 1, 0, 0);
     }
 
     /**
@@ -109,7 +94,7 @@ public final class ScreenPasses {
             int width = size(full.width, scale);
             int height = size(full.height, scale);
             if (this.target == null)
-                this.target = new TextureTarget(this.label, width, height, GpuFormat.RGBA8_UNORM, null);
+                this.target = new TextureTarget(this.label, width, height, false);
             else if (this.target.width != width || this.target.height != height)
                 this.target.resize(width, height);
             return this.target;

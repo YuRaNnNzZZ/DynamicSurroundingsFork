@@ -3,10 +3,10 @@
 
 package org.orecruncher.dsurround.effects.particles;
 
+import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
-import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.blaze3d.textures.FilterMode;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.TextureAtlas;
@@ -116,8 +116,8 @@ public final class Streaks {
         RENDER_TIMER.begin();
         FAIL_SAFE.run(() -> {
             COLOR_DRAW.draw(QUADS, color, target, transforms, pass -> {
-                pass.setUniform("Sampler0", atlas.getTextureView(), atlas.getSampler());
-                pass.setUniform("Sampler2", lightmap, lightmapSampler);
+                pass.bindTexture("Sampler0", atlas.getTextureView(), atlas.getSampler());
+                pass.bindTexture("Sampler2", lightmap, lightmapSampler);
                 SoftParticles.bind(pass, color);
             });
         }, () -> {});

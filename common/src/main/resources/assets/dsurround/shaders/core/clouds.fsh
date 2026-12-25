@@ -1,5 +1,4 @@
 #version 330
-#extension GL_ARB_separate_shader_objects : require
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2023-2026 OreCruncher - https://github.com/OreCruncher/DynamicSurroundingsFabric
 
@@ -14,8 +13,8 @@
 // left of the cloud, as the glow drawn without these clouds is. A flash 150 blocks off in a storm, in cloud the fog had
 // all but faded, was otherwise lost with it. LightningHandler dims each light for its distance, as that glow is.
 
-#include <minecraft:fog.glsl>
-#include <minecraft:dynamictransforms.glsl>
+#moj_import <minecraft:fog.glsl>
+#moj_import <minecraft:dynamictransforms.glsl>
 
 // Kept the same as in clouds.vsh
 layout(std140) uniform DSCloudInfo {
@@ -27,11 +26,11 @@ layout(std140) uniform DSCloudInfo {
     vec4 Lights[8];
 };
 
-layout(location = 0) in float flatDistance;
-layout(location = 1) in vec3 cloudPos;
-layout(location = 2) in vec4 vertexColor;
+in float flatDistance;
+in vec3 cloudPos;
+in vec4 vertexColor;
 
-layout(location = 0) out vec4 fragColor;
+out vec4 fragColor;
 
 // The color of lightning's light in the cloud: LightningRenderer's glow
 const vec3 GLOW = vec3(0.62, 0.64, 0.86);

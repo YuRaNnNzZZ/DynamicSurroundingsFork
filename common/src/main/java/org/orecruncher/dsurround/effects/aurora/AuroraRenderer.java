@@ -3,21 +3,20 @@
 
 package org.orecruncher.dsurround.effects.aurora;
 
+import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.blaze3d.buffers.Std140SizeCalculator;
+import com.mojang.blaze3d.pipeline.BlendFunction;
+import com.mojang.blaze3d.pipeline.ColorTargetState;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.platform.DestFactor;
+import com.mojang.blaze3d.platform.SourceFactor;
+import com.mojang.blaze3d.shaders.UniformType;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.renderpearl.api.buffers.GpuBuffer;
-import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
-import com.mojang.renderpearl.api.pipeline.BlendFactor;
-import com.mojang.renderpearl.api.pipeline.BlendFunction;
-import com.mojang.renderpearl.api.pipeline.ColorTargetState;
-import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
-import com.mojang.renderpearl.api.pipeline.UniformType;
-import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
@@ -29,6 +28,7 @@ import org.orecruncher.dsurround.effects.ModShader;
 import org.orecruncher.dsurround.effects.NoiseTexture;
 import org.orecruncher.dsurround.effects.QuadWriter;
 import org.orecruncher.dsurround.effects.RenderTimer;
+import org.orecruncher.dsurround.effects.Transforms;
 import org.orecruncher.dsurround.lib.Library;
 import org.orecruncher.dsurround.profiling.AuroraSamples;
 
@@ -45,10 +45,6 @@ public final class AuroraRenderer {
     private static final String AURORA_INFO = "AuroraInfo";
     private static final int AURORA_INFO_SIZE = new Std140SizeCalculator().putVec4().putVec4().putVec4().putFloat().putFloat().get();
     private static final String NOISE_SAMPLER = "NoiseSampler";
-    private static final BindGroupLayout AURORA_INFO_LAYOUT = BindGroupLayout.builder()
-            .withUniform(AURORA_INFO, UniformType.UNIFORM_BUFFER)
-            .withUniform(NOISE_SAMPLER, UniformType.COMBINED_IMAGE_SAMPLER)
-            .build();
 
     // Light adds to the sky behind it. Curtains are seen from both sides, and nothing is tested against or written to
     // the depth buffer, so the world drawn after the sky covers them.
@@ -56,14 +52,14 @@ public final class AuroraRenderer {
             .withLocation(Constants.asId("pipeline/aurora"))
             .withVertexShader(Constants.asId("core/aurora"))
             .withFragmentShader(Constants.asId("core/aurora"))
-            .withBindGroupLayout(BindGroupLayouts.GLOBALS)
-            .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
-            .withBindGroupLayout(BindGroupLayouts.PROJECTION)
-            .withBindGroupLayout(AURORA_INFO_LAYOUT)
-            .withColorTargetState(new ColorTargetState(new BlendFunction(BlendFactor.SRC_ALPHA, BlendFactor.ONE)))
+            .withUniform("Globals", UniformType.UNIFORM_BUFFER)
+            .withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER)
+            .withUniform("Projection", UniformType.UNIFORM_BUFFER)
+            .withUniform(AURORA_INFO, UniformType.UNIFORM_BUFFER)
+            .withSampler(NOISE_SAMPLER)
+            .withColorTargetState(new ColorTargetState(new BlendFunction(SourceFactor.SRC_ALPHA, DestFactor.ONE)))
             .withCull(false)
-            .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
-            .withPrimitiveTopology(PrimitiveTopology.QUADS)
+            .withVertexFormat(DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS)
             .build();
 
     public static final ModShader SHADER = new ModShader(PIPELINE, "the aurora", "auroras will not be drawn", Library.LOGGER);
@@ -130,11 +126,11 @@ public final class AuroraRenderer {
         if (quads == null)
             quads = new QuadWriter(QuadWriter.Format.POSITION_TEX_COLOR);
         quads.begin(aurora.bands() * SEGMENTS);
-        var target = Minecraft.getInstance().gameRenderer.mainRenderTarget();
+        var target = Minecraft.getInstance().getMainRenderTarget();
         var coverage = AuroraSamples.isRecording() ? COVERAGE : null;
         if (coverage != null) {
             // The sky is drawn with the camera's rotation and projection, the quads scaled from sky units to blocks
-            Minecraft.getInstance().gameRenderer.mainCamera().getViewRotationProjectionMatrix(CLIP).scale(Aurora.SCALE);
+            Minecraft.getInstance().gameRenderer.getMainCamera().getViewRotationProjectionMatrix(CLIP).scale(Aurora.SCALE);
             coverage.start(CLIP);
         }
         buildCurtains(quads, aurora, time, coverage);
@@ -146,13 +142,13 @@ public final class AuroraRenderer {
         if (coverage != null)
             AuroraSamples.drawn(aurora, frame.strength(), coverage.pixels(target.width, target.height), target.width * target.height);
 
-        var transforms = RenderSystem.getDynamicUniforms().writeTransform(viewMatrix);
+        var transforms = Transforms.of(viewMatrix);
         // Made the first time it is used, which can't be while a render pass is open
         var noiseTexture = noise();
         var info = auroraInfo;
         MESH_DRAW.draw(quads, PIPELINE, target, transforms, pass -> {
             pass.setUniform(AURORA_INFO, info);
-            pass.setUniform(NOISE_SAMPLER, noiseTexture.getTextureView(), RenderSystem.getSamplerCache().getRepeat(FilterMode.LINEAR));
+            pass.bindTexture(NOISE_SAMPLER, noiseTexture.getTextureView(), RenderSystem.getSamplerCache().getRepeat(FilterMode.LINEAR));
         });
     }
 

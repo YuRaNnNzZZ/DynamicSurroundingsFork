@@ -5,12 +5,12 @@ package org.orecruncher.dsurround.processing;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.blaze3d.textures.FilterMode;
 import it.unimi.dsi.fastutil.longs.LongCollection;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
-import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ChunkPos;
@@ -133,14 +133,17 @@ public class WindowFrostHandler extends AbstractClientHandler {
         this.drawn = 0;
         if (!this.isActive() || this.field.faceCount() == 0)
             return;
-        var main = GameUtils.getMC().gameRenderer.mainRenderTarget();
+        var minecraft = GameUtils.getMC();
+        var main = minecraft.getMainRenderTarget();
+        var weather = minecraft.levelRenderer.getWeatherTarget();
+        var target = weather != null ? weather : main;
         boolean[] copied = {false};
         FrostRenderer.SHADER.run(() -> {
             this.sceneDepth.copyFrom(main);
             copied[0] = true;
         }, () -> {});
         if (copied[0])
-            this.drawn = this.draw(main);
+            this.drawn = this.draw(target);
     }
 
     /**
@@ -154,7 +157,7 @@ public class WindowFrostHandler extends AbstractClientHandler {
             return 0;
 
         int[] drawn = {0};
-        var camera = GameUtils.getMC().gameRenderer.mainCamera();
+        var camera = GameUtils.getMC().gameRenderer.getMainCamera();
         var lightmap = GameUtils.getMC().gameRenderer.lightmap();
         if (this.quads == null)
             this.quads = new QuadWriter(QuadWriter.Format.PARTICLE);
@@ -163,9 +166,9 @@ public class WindowFrostHandler extends AbstractClientHandler {
             FrostRenderer.SHADER.run(() -> {
                 drawn[0] = FrostRenderer.build(this.field, this.quads, camera);
                 this.frostDraw.draw(this.quads, FrostRenderer.SHADER.pipeline(), target, pass -> {
-                    pass.setUniform("Sampler0", texture, RenderSystem.getSamplerCache().getRepeat(FilterMode.LINEAR, true));
-                    pass.setUniform("Sampler2", lightmap, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
-                    pass.setUniform(FrostRenderer.DEPTH_SAMPLER, this.sceneDepth.view(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
+                    pass.bindTexture("Sampler0", texture, RenderSystem.getSamplerCache().getRepeat(FilterMode.LINEAR, true));
+                    pass.bindTexture("Sampler2", lightmap, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+                    pass.bindTexture(FrostRenderer.DEPTH_SAMPLER, this.sceneDepth.view(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
                 });
             }, () -> {});
         } finally {
@@ -263,7 +266,7 @@ public class WindowFrostHandler extends AbstractClientHandler {
 
         @Override
         public int packedLight(BlockPos pos) {
-            return LightCoordsUtil.getLightCoords(this.level, pos);
+            return LevelRenderer.getLightCoords(this.level, pos);
         }
 
         @Override

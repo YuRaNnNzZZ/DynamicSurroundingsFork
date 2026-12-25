@@ -3,7 +3,7 @@
 
 package org.orecruncher.dsurround.effects.particles;
 
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import org.jetbrains.annotations.Nullable;
 import org.orecruncher.dsurround.effects.RenderTimer;
 

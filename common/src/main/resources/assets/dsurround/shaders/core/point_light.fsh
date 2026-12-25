@@ -1,5 +1,4 @@
 #version 330
-#extension GL_ARB_separate_shader_objects : require
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2023-2026 OreCruncher - https://github.com/OreCruncher/DynamicSurroundingsFabric
 
@@ -9,16 +8,16 @@
 // surface faces worked out, once for the pixel, then each light whose part of the screen it is in adds its light.
 // Added to what is there (see PointLights).
 
-#include <dsurround:point_lights.glsl>
+#moj_import <dsurround:point_lights.glsl>
 
 uniform sampler2D DepthSampler;
 
-layout(location = 0) out vec4 fragColor;
+out vec4 fragColor;
 
 void main() {
     float depth = texelFetch(DepthSampler, ivec2(gl_FragCoord.xy), 0).r;
-    // Nothing there but sky: the depth buffer is cleared to 0, the far end of its range
-    if (depth <= 0.0) {
+    // Nothing there but sky: standard depth buffer is cleared to 1, the far end of its range
+    if (depth >= 1.0) {
         discard;
     }
 

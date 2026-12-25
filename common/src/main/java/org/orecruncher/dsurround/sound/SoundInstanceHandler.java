@@ -122,7 +122,7 @@ public final class SoundInstanceHandler {
         if (sound.getSound() == null) {
             try {
                 // Ensure we do this on the render thread
-                CLIENT_TASKING.execute(() -> sound.getOrResolve(GameUtils.getSoundManager()));
+                CLIENT_TASKING.execute(() -> sound.resolve(GameUtils.getSoundManager()));
             } catch (Throwable t) {
                 Library.LOGGER.error(t, "Unable to set sound on sound instance");
             }

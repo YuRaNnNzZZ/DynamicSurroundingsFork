@@ -3,15 +3,15 @@
 
 package org.orecruncher.dsurround.effects.rainbow;
 
+import com.mojang.blaze3d.pipeline.BlendFunction;
+import com.mojang.blaze3d.pipeline.ColorTargetState;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.platform.DestFactor;
 import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.platform.SourceFactor;
+import com.mojang.blaze3d.shaders.UniformType;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
-import com.mojang.renderpearl.api.pipeline.BlendFactor;
-import com.mojang.renderpearl.api.pipeline.BlendFunction;
-import com.mojang.renderpearl.api.pipeline.ColorTargetState;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
-import com.mojang.renderpearl.api.pipeline.UniformType;
-import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.blaze3d.textures.FilterMode;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import org.jetbrains.annotations.Nullable;
@@ -24,7 +24,7 @@ import org.orecruncher.dsurround.effects.ScreenPasses;
 import org.orecruncher.dsurround.lib.Library;
 
 import java.util.List;
-import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -40,21 +40,18 @@ public final class RainbowRenderer {
 
     private static final String INFO = "RainbowInfo";
     private static final String SPECTRUM_SAMPLER = "SpectrumSampler";
-    private static final BindGroupLayout LAYOUT = BindGroupLayout.builder()
-            .withUniform(INFO, UniformType.UNIFORM_BUFFER)
-            .withUniform(SPECTRUM_SAMPLER, UniformType.COMBINED_IMAGE_SAMPLER)
-            .build();
 
     private static final FrameBlock BLOCK = new FrameBlock("Dynamic Surroundings rainbow UBO", RainbowFrame.VECTORS);
 
     // Light added over the sky, covering part of it (the shader's alpha): added alone, the bow came out nearly white
     // on a bright sky
-    private static final BlendFunction OVER = new BlendFunction(BlendFactor.ONE, BlendFactor.ONE_MINUS_SRC_ALPHA);
+    private static final BlendFunction OVER = new BlendFunction(SourceFactor.ONE, DestFactor.ONE_MINUS_SRC_ALPHA);
 
     // A triangle over the whole screen, from the vertex's index alone. Nothing is tested against or written to the
     // depth buffer
     private static final RenderPipeline PIPELINE = ScreenPasses.pipeline("pipeline/rainbow", "core/rainbow", "core/rainbow")
-            .withBindGroupLayout(LAYOUT)
+            .withUniform(INFO, UniformType.UNIFORM_BUFFER)
+            .withSampler(SPECTRUM_SAMPLER)
             .withColorTargetState(new ColorTargetState(OVER))
             .build();
 
@@ -130,10 +127,10 @@ public final class RainbowRenderer {
         // Made the first time it is used, which can't be while a render pass is open
         var view = texture(colors).getTextureView();
         var block = BLOCK.buffer();
-        var screen = Minecraft.getInstance().gameRenderer.mainRenderTarget();
-        ScreenPasses.draw(() -> "Dynamic Surroundings rainbow", screen.getColorTextureView(), Optional.empty(), PIPELINE, pass -> {
+        var screen = Minecraft.getInstance().getMainRenderTarget();
+        ScreenPasses.draw(() -> "Dynamic Surroundings rainbow", screen.getColorTextureView(), OptionalInt.empty(), PIPELINE, pass -> {
             pass.setUniform(INFO, block);
-            pass.setUniform(SPECTRUM_SAMPLER, view, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+            pass.bindTexture(SPECTRUM_SAMPLER, view, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
         });
     }
 

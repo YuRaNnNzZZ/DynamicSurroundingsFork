@@ -70,7 +70,8 @@ public final class RainSoundSpots {
 
                 @Override
                 public boolean rains(int x, int y, int z) {
-                    return level.getPrecipitationAt(pos.set(x, y, z)) == Biome.Precipitation.RAIN;
+                    pos.set(x, y, z);
+                    return level.getBiome(pos).value().getPrecipitationAt(pos, level.getSeaLevel()) == Biome.Precipitation.RAIN;
                 }
 
                 @Override

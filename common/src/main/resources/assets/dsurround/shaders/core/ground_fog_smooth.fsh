@@ -1,5 +1,4 @@
 #version 330
-#extension GL_ARB_separate_shader_objects : require
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2023-2026 OreCruncher - https://github.com/OreCruncher/DynamicSurroundingsFabric
 
@@ -10,19 +9,18 @@
 // the edge.
 // The composite (ground_fog_composite) then lays it over the scene at full size.
 //
-// How far each of its pixels' lines of sight went, the march wrote alongside the mist (DistanceSampler).
+// How far each of its pixels' lines of sight went is read from the scene's depth (DepthSampler).
 
-#include <dsurround:ground_fog.glsl>
+#moj_import <dsurround:ground_fog.glsl>
 
 uniform sampler2D MistSampler;
-// How far along the view each of the mist's pixels' line of sight went, from the march
-uniform sampler2D DistanceSampler;
+uniform sampler2D DepthSampler;
 
-layout(location = 0) out vec4 fragColor;
+out vec4 fragColor;
 
 // How far along the view the line of sight through one of the mist's pixels went, in blocks
 float distanceAt(ivec2 at) {
-    return texelFetch(DistanceSampler, at, 0).r;
+    return distance_at(DepthSampler, min(at * int(Scale), ivec2(FullSize) - 1));
 }
 
 void main() {

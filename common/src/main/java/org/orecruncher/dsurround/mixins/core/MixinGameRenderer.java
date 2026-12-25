@@ -3,6 +3,7 @@
 
 package org.orecruncher.dsurround.mixins.core;
 
+import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.GlobalSettingsUniform;
@@ -33,7 +34,7 @@ public class MixinGameRenderer {
      */
     @Inject(method = "<init>", at = @At("TAIL"), require = 0)
     private void dsurround$globalsAtStart(CallbackInfo ci) {
-        this.globalSettingsUniform.update(1, 1, 0D, 0L, 1F, 0, Vec3.ZERO, false);
+        this.globalSettingsUniform.update(1, 1, 0D, 0L, DeltaTracker.ZERO, 0, Vec3.ZERO, false);
     }
 
     /**
@@ -44,10 +45,10 @@ public class MixinGameRenderer {
      * built in that pass, as they were.
      */
     @Inject(method = "extract(Lnet/minecraft/client/DeltaTracker;Z)V",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/extract/LevelExtractor;extract(Lnet/minecraft/client/DeltaTracker;Lnet/minecraft/client/Camera;F)V"),
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/LevelRenderer;extractLevel(Lnet/minecraft/client/DeltaTracker;Lnet/minecraft/client/Camera;F)V"),
             require = 0)
     private void dsurround$beginLevel(CallbackInfo ci) {
-        var camera = ((GameRenderer) (Object) this).mainCamera();
+        var camera = ((GameRenderer) (Object) this).getMainCamera();
         MixinHelpers.PRECIPITATION_AHEAD_GUARD.run(() -> MixinHelpers.precipitation().beginFrame(camera, Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false)));
     }
 
@@ -55,8 +56,8 @@ public class MixinGameRenderer {
      * Keeps the level's projection on its way to its GPU buffer, for what needs it in Java (see LevelProjection).
      * Optional: without it those use the camera's, without view bobbing.
      */
-    @ModifyArg(method = "renderLevel()V",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/ProjectionMatrixBuffer;getBuffer(Lorg/joml/Matrix4f;)Lcom/mojang/renderpearl/api/buffers/GpuBufferSlice;"),
+    @ModifyArg(method = "renderLevel(Lnet/minecraft/client/DeltaTracker;)V",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/ProjectionMatrixBuffer;getBuffer(Lorg/joml/Matrix4f;)Lcom/mojang/blaze3d/buffers/GpuBufferSlice;"),
             require = 0)
     private Matrix4f dsurround$levelProjection(Matrix4f projection) {
         LevelProjection.capture(projection);

@@ -1,5 +1,4 @@
 #version 330
-#extension GL_ARB_separate_shader_objects : require
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2023-2026 OreCruncher - https://github.com/OreCruncher/DynamicSurroundingsFabric
 
@@ -20,19 +19,15 @@
 // camera in whole blocks, alpha the part of a block over; the ground is smoothed over a few blocks, so the mist banks
 // up against a step and thins toward a ledge. Green is the mist's thickness, blue the block and sky light (16 each).
 
-#include <minecraft:fog.glsl>
-#include <dsurround:ground_fog.glsl>
+#moj_import <minecraft:fog.glsl>
+#moj_import <dsurround:ground_fog.glsl>
 
 uniform sampler2D DepthSampler;
 uniform sampler2D FogGrid;
 uniform sampler2D Sampler2;
 uniform sampler2D NoiseSampler;
 
-layout(location = 0) out vec4 fragColor;
-// How far along the view this pixel's line of sight goes (distance_at), for the smoothing and the composite, so they
-// needn't work it out again from the depth for each of the pixels around theirs. Written for every pixel, mist or
-// none: those without count too when the mist is blended
-layout(location = 1) out float sceneDistance;
+out vec4 fragColor;
 
 // The most steps along a line of sight, and the fewest: a short stretch through the mist (looking down into it close
 // by) needs fewer, about STEPS_PER_BLOCK for each block of it
@@ -47,7 +42,7 @@ const float OPAQUE = 4.6;
 const float MAX_DISTANCE = 48.0;
 // A depth far enough off, hundreds of blocks, that view bobbing's shift of the eye doesn't change the way a line of
 // sight to it goes
-const float DIRECTION_DEPTH = 1.0e-5;
+const float DIRECTION_DEPTH = 0.9999;
 const vec3 MIST_COLOR = vec3(0.92, 0.93, 0.95);
 // How far below the smoothed ground mist is still found: it may be a block above the ground itself (see
 // GroundFogField.SMOOTH_ABOVE), so this much below it is still over the ground
@@ -90,7 +85,7 @@ float fog_fade(float distance) {
     return 1.0 - smoothstep(0.0, 1.0, fog);
 }
 
-#include <dsurround:noise.glsl>
+#moj_import <dsurround:noise.glsl>
 
 // A column's light, from the lightmap
 vec3 columnLight(ivec2 cell) {
@@ -264,18 +259,15 @@ void main() {
     ivec2 pixel = min(ivec2(gl_FragCoord.xy) * int(Scale), ivec2(FullSize) - 1);
     float depth = texelFetch(DepthSampler, pixel, 0).r;
     vec2 screenNdc = (vec2(pixel) + 0.5) / FullSize * 2.0 - 1.0;
-    // The way the line of sight goes, from a point on it far off (the depth is reversed: near is 1, the sky 0), and how
+    // The way the line of sight goes, from a point on it far off (standard depth: near is 0, the sky 1), and how
     // far it goes: as far as can be through the sky. Not from a point near the camera: view bobbing moves the eye a few
     // hundredths of a block in the projection, as much as the near plane is from it, which would turn the line wildly
     vec4 farPoint = InvViewProj * vec4(screenNdc, depth_to_ndc(DIRECTION_DEPTH), 1.0);
     vec3 dir = normalize(farPoint.xyz / farPoint.w);
     float length_ = FAR_AWAY;
-    if (depth > 0.0) {
+    if (depth < 1.0) {
         vec4 viewed = InvViewProj * vec4(screenNdc, depth_to_ndc(depth), 1.0);
         length_ = length(viewed.xyz / viewed.w);
     }
     fragColor = mist_along(dir, length_);
-    // After fragColor: written the other way around, fragColor is lost on Vulkan (seen on AMD, driver 26.10.1). From
-    // the depth already read: pixel is within the screen
-    sceneDistance = distance_from_depth(depth, pixel);
 }

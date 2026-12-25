@@ -57,7 +57,7 @@ public final class DeathPuffs {
             return false;
 
         // Particles go straight to the particle engine, which skips vanilla's distance check, so apply it here
-        var camera = GameUtils.getMC().gameRenderer.mainCamera().position();
+        var camera = GameUtils.getMC().gameRenderer.getMainCamera().position();
         if (camera.distanceToSqr(entity.getX(), entity.getY(), entity.getZ()) > PARTICLE_RANGE_SQ)
             return true;
 

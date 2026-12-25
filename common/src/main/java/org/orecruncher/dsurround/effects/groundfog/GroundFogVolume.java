@@ -3,29 +3,22 @@
 
 package org.orecruncher.dsurround.effects.groundfog;
 
+import com.mojang.blaze3d.pipeline.BlendFunction;
+import com.mojang.blaze3d.pipeline.ColorTargetState;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.shaders.UniformType;
+import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.renderpearl.api.GpuFormat;
-import com.mojang.renderpearl.api.commands.RenderPass;
-import com.mojang.renderpearl.api.commands.RenderPassDescriptor;
-import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
-import com.mojang.renderpearl.api.pipeline.BlendFunction;
-import com.mojang.renderpearl.api.pipeline.ColorTargetState;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
-import com.mojang.renderpearl.api.pipeline.UniformType;
-import com.mojang.renderpearl.api.textures.FilterMode;
-import com.mojang.renderpearl.api.textures.GpuTexture;
-import com.mojang.renderpearl.api.textures.GpuTextureView;
+import com.mojang.blaze3d.textures.FilterMode;
 import net.minecraft.client.Camera;
-import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.util.Mth;
 import org.jetbrains.annotations.Nullable;
-import org.joml.Vector4f;
-import org.orecruncher.dsurround.effects.FrameBlock;
+import org.joml.Matrix4f;
 import org.orecruncher.dsurround.config.GroundFogQuality;
+import org.orecruncher.dsurround.effects.FrameBlock;
 import org.orecruncher.dsurround.effects.LevelProjection;
 import org.orecruncher.dsurround.effects.ModShader;
 import org.orecruncher.dsurround.effects.NoiseTexture;
@@ -37,6 +30,7 @@ import org.orecruncher.dsurround.lib.Library;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 
 /**
  * Draws the ground fog as a volume: a pass over the screen that follows each pixel's line of sight from the camera
@@ -67,43 +61,23 @@ public final class GroundFogVolume {
     private static final String FOG_GRID = "FogGrid";
     private static final String NOISE_SAMPLER = "NoiseSampler";
     private static final String MIST_SAMPLER = "MistSampler";
-    private static final String DISTANCE_SAMPLER = "DistanceSampler";
-    private static final BindGroupLayout MARCH_LAYOUT = BindGroupLayout.builder()
-            .withUniform(INFO, UniformType.UNIFORM_BUFFER)
-            .withUniform(DEPTH_SAMPLER, UniformType.COMBINED_IMAGE_SAMPLER)
-            .withUniform(FOG_GRID, UniformType.COMBINED_IMAGE_SAMPLER)
-            .withUniform(NOISE_SAMPLER, UniformType.COMBINED_IMAGE_SAMPLER)
-            .build();
-    private static final BindGroupLayout SMOOTH_LAYOUT = BindGroupLayout.builder()
-            .withUniform(INFO, UniformType.UNIFORM_BUFFER)
-            .withUniform(MIST_SAMPLER, UniformType.COMBINED_IMAGE_SAMPLER)
-            .withUniform(DISTANCE_SAMPLER, UniformType.COMBINED_IMAGE_SAMPLER)
-            .build();
-    private static final BindGroupLayout COMPOSITE_LAYOUT = BindGroupLayout.builder()
-            .withUniform(INFO, UniformType.UNIFORM_BUFFER)
-            .withUniform(MIST_SAMPLER, UniformType.COMBINED_IMAGE_SAMPLER)
-            .withUniform(DEPTH_SAMPLER, UniformType.COMBINED_IMAGE_SAMPLER)
-            .withUniform(DISTANCE_SAMPLER, UniformType.COMBINED_IMAGE_SAMPLER)
-            .build();
-    // Far off, where nothing was drawn (no pixel is left so: the march writes every one)
-    private static final Vector4f CLEAR_DISTANCE = new Vector4f(1.0e6F, 0F, 0F, 0F);
-    private static final Vector4f CLEAR = new Vector4f(0F, 0F, 0F, 0F);
+    private static final int CLEAR = 0;
 
     private static final FrameBlock BLOCK = new FrameBlock("Dynamic Surroundings ground fog UBO", GroundFogFrame.VECTORS);
 
     /**
      * Draws the mist, at a share of the screen's size, replacing what was there: its color, already multiplied by its
-     * alpha; and, to a target of its own, how far each pixel's line of sight goes, which
-     * the smoothing and the composite read rather than work it out from the depth for each pixel around theirs.
-     * Without it, there is none.
+     * alpha. Without it, there is none.
      */
     public static final ModShader SHADER = new ModShader(
             ScreenPasses.pipeline("pipeline/ground_fog_volume", SCREEN_VERTEX, "core/ground_fog_volume")
-                    .withBindGroupLayout(BindGroupLayouts.FOG)
-                    .withBindGroupLayout(BindGroupLayouts.SAMPLER2)
-                    .withBindGroupLayout(MARCH_LAYOUT)
+                    .withUniform("Fog", UniformType.UNIFORM_BUFFER)
+                    .withSampler("Sampler2")
+                    .withUniform(INFO, UniformType.UNIFORM_BUFFER)
+                    .withSampler(DEPTH_SAMPLER)
+                    .withSampler(FOG_GRID)
+                    .withSampler(NOISE_SAMPLER)
                     .withColorTargetState(ColorTargetState.DEFAULT)
-                    .withColorTargetState(1, new ColorTargetState(Optional.empty(), GpuFormat.R32_FLOAT, ColorTargetState.WRITE_RED))
                     .build(),
             "ground fog", "there will be no ground fog", Library.LOGGER);
     /**
@@ -111,7 +85,9 @@ public final class GroundFogVolume {
      */
     public static final ModShader SMOOTH = new ModShader(
             ScreenPasses.pipeline("pipeline/ground_fog_smooth", SCREEN_VERTEX, "core/ground_fog_smooth")
-                    .withBindGroupLayout(SMOOTH_LAYOUT)
+                    .withUniform(INFO, UniformType.UNIFORM_BUFFER)
+                    .withSampler(MIST_SAMPLER)
+                    .withSampler(DEPTH_SAMPLER)
                     .withColorTargetState(ColorTargetState.DEFAULT)
                     .build(),
             "ground fog", "there will be no ground fog", Library.LOGGER);
@@ -180,11 +156,6 @@ public final class GroundFogVolume {
     private static final ScreenPasses.Reduced MARCHED = new ScreenPasses.Reduced("Dynamic Surroundings ground fog");
     // The same, smoothed
     private static final ScreenPasses.Reduced SMOOTHED = new ScreenPasses.Reduced("Dynamic Surroundings ground fog, smoothed");
-    // How far each of the mist's pixels' line of sight goes, at the same size
-    @Nullable
-    private static GpuTexture distances;
-    @Nullable
-    private static GpuTextureView distancesView;
 
     private GroundFogVolume() {
     }
@@ -207,7 +178,7 @@ public final class GroundFogVolume {
      * @param seconds  a running time, for the mist to churn
      * @return true if it was drawn, or there was nothing to draw
      */
-    public static boolean render(GroundFogField field, Camera camera, RenderTarget target,
+    public static boolean render(GroundFogField field, Camera camera, RenderTarget target, RenderTarget depthSource,
                                  GroundFogQuality quality, float strength,
                                  float driftX, float driftZ, float seconds) {
         if (field.isEmpty() || !isUsable())
@@ -215,13 +186,13 @@ public final class GroundFogVolume {
 
         RENDER_TIMER.begin();
         try {
-            return SHADER.run(() -> draw(field, camera, target, quality, strength, driftX, driftZ, seconds), () -> {});
+            return SHADER.run(() -> draw(field, camera, target, depthSource, quality, strength, driftX, driftZ, seconds), () -> {});
         } finally {
             RENDER_TIMER.end();
         }
     }
 
-    private static void draw(GroundFogField field, Camera camera, RenderTarget target,
+    private static void draw(GroundFogField field, Camera camera, RenderTarget target, RenderTarget depthSource,
                              GroundFogQuality quality, float strength, float driftX, float driftZ, float seconds) {
         if (grid == null || gridSize != field.size() || gridVersion != field.version()) {
             gridBaseY = Mth.floor(GroundFogFrame.lowestGround(field)) - HEIGHT_BASE_MARGIN;
@@ -230,16 +201,15 @@ public final class GroundFogVolume {
         }
 
         // How far each pixel's line of sight goes: the scene's depth, water's surface included. All the passes read it
-        if (!SoftParticles.captureDepth(target))
+        if (!SoftParticles.captureDepth(depthSource))
             return;
 
         int scale = quality.scale();
-        var reduced = MARCHED.of(target, scale);
-        var smoothedReduced = SMOOTHED.of(target, scale);
-        var distance = distancesFor(reduced);
+        var reduced = MARCHED.of(depthSource, scale);
+        var smoothedReduced = SMOOTHED.of(depthSource, scale);
         var cam = camera.position();
-        BLOCK.write(GroundFogFrame.of(field, cam.x, cam.y, cam.z, gridBaseY, gridHighest, LevelProjection.get(), RenderSystem.getModelViewMatrixCopy(),
-                target.width, target.height, quality, strength, driftX, driftZ, seconds, RenderSystem.getDevice().getDeviceInfo().isZZeroToOne()));
+        BLOCK.write(GroundFogFrame.of(field, cam.x, cam.y, cam.z, gridBaseY, gridHighest, LevelProjection.get(), new Matrix4f(RenderSystem.getModelViewMatrix()),
+                depthSource.width, depthSource.height, quality, strength, driftX, driftZ, seconds, RenderSystem.getDevice().isZZeroToOne()));
         // Made the first time it is used, which can't be while a render pass is open
         var noiseView = noiseTexture().getTextureView();
         var lightmap = GameUtils.getMC().gameRenderer.lightmap();
@@ -250,17 +220,15 @@ public final class GroundFogVolume {
         var gridView = grid.getTextureView();
         MARCH_TIMER.begin();
         try {
-            ScreenPasses.draw(RenderPassDescriptor.builder(() -> "Dynamic Surroundings ground fog march")
-                    .withColorAttachment(reduced.getColorTextureView(), Optional.of(CLEAR))
-                    .withColorAttachment(distance, Optional.of(CLEAR_DISTANCE))
-                    .withRenderArea(new RenderPass.RenderArea(0, 0, reduced.width, reduced.height)).build(), SHADER.pipeline(), pass -> {
-                bindShared(pass);
-                SoftParticles.bindSceneDepth(pass);
-                // Read smoothly between columns, ground heights and thickness both: the mist rounds off over ledges
-                pass.setUniform(FOG_GRID, gridView, linear);
-                pass.setUniform(NOISE_SAMPLER, noiseView, RenderSystem.getSamplerCache().getRepeat(FilterMode.LINEAR));
-                pass.setUniform("Sampler2", lightmap, linear);
-            });
+            ScreenPasses.draw(() -> "Dynamic Surroundings ground fog march", reduced.getColorTextureView(), OptionalInt.of(CLEAR),
+                    SHADER.pipeline(), pass -> {
+                        bindShared(pass);
+                        SoftParticles.bindSceneDepth(pass);
+                        // Read smoothly between columns, ground heights and thickness both: the mist rounds off over ledges
+                        pass.bindTexture(FOG_GRID, gridView, linear);
+                        pass.bindTexture(NOISE_SAMPLER, noiseView, RenderSystem.getSamplerCache().getRepeat(FilterMode.LINEAR));
+                        pass.bindTexture("Sampler2", lightmap, linear);
+                    });
         } finally {
             MARCH_TIMER.end();
         }
@@ -268,11 +236,11 @@ public final class GroundFogVolume {
         // Smoothed at that size, replacing what was there
         SMOOTH_TIMER.begin();
         try {
-            ScreenPasses.draw(() -> "Dynamic Surroundings ground fog smoothing", smoothedReduced.getColorTextureView(), Optional.of(CLEAR),
+            ScreenPasses.draw(() -> "Dynamic Surroundings ground fog smoothing", smoothedReduced.getColorTextureView(), OptionalInt.of(CLEAR),
                     SMOOTH.pipeline(), pass -> {
                         bindShared(pass);
-                        pass.setUniform(MIST_SAMPLER, reduced.getColorTextureView(), nearest);
-                        pass.setUniform(DISTANCE_SAMPLER, distance, nearest);
+                        pass.bindTexture(MIST_SAMPLER, reduced.getColorTextureView(), nearest);
+                        SoftParticles.bindSceneDepth(pass);
                     });
         } finally {
             SMOOTH_TIMER.end();
@@ -281,12 +249,11 @@ public final class GroundFogVolume {
         // Laid over the scene at full size
         COMPOSITE_TIMER.begin();
         try {
-            ScreenPasses.draw(() -> "Dynamic Surroundings ground fog composite", target.getColorTextureView(), Optional.empty(),
+            ScreenPasses.draw(() -> "Dynamic Surroundings ground fog composite", target.getColorTextureView(), OptionalInt.empty(),
                     COMPOSITE.pipeline(), pass -> {
                         bindShared(pass);
-                        pass.setUniform(MIST_SAMPLER, smoothedReduced.getColorTextureView(), nearest);
+                        pass.bindTexture(MIST_SAMPLER, smoothedReduced.getColorTextureView(), nearest);
                         SoftParticles.bindSceneDepth(pass);
-                        pass.setUniform(DISTANCE_SAMPLER, distance, nearest);
                     });
         } finally {
             COMPOSITE_TIMER.end();
@@ -303,27 +270,10 @@ public final class GroundFogVolume {
 
     private static RenderPipeline.Builder composite(String location) {
         return ScreenPasses.pipeline(location, SCREEN_VERTEX, "core/ground_fog_composite")
-                .withBindGroupLayout(COMPOSITE_LAYOUT)
+                .withUniform(INFO, UniformType.UNIFORM_BUFFER)
+                .withSampler(MIST_SAMPLER)
+                .withSampler(DEPTH_SAMPLER)
                 .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA));
-    }
-
-    /**
-     * The texture the march writes each pixel's distance to, created or made again to match {@code reduced}'s size
-     */
-    private static GpuTextureView distancesFor(TextureTarget reduced) {
-        if (distances != null && (distances.getWidth(0) != reduced.width || distances.getHeight(0) != reduced.height)) {
-            distancesView.close();
-            distances.close();
-            distances = null;
-        }
-        if (distances == null) {
-            var device = RenderSystem.getDevice();
-            distances = device.createTexture(() -> "Dynamic Surroundings ground fog distances",
-                    GpuTexture.USAGE_RENDER_ATTACHMENT | GpuTexture.USAGE_TEXTURE_BINDING, GpuFormat.R32_FLOAT,
-                    reduced.width, reduced.height, 1, 1);
-            distancesView = device.createTextureView(distances);
-        }
-        return distancesView;
     }
 
     /**

@@ -5,9 +5,9 @@ package org.orecruncher.dsurround.processing;
 
 import it.unimi.dsi.fastutil.longs.LongCollection;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
-import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LightLayer;
@@ -126,7 +126,7 @@ public class GroundFogHandler extends AbstractClientHandler {
                 this.field.clear();
             return;
         }
-        var camera = GameUtils.getMC().gameRenderer.mainCamera();
+        var camera = GameUtils.getMC().gameRenderer.getMainCamera();
         if (!camera.isInitialized() || !(player.level() instanceof ClientLevel level))
             return;
 
@@ -180,10 +180,13 @@ public class GroundFogHandler extends AbstractClientHandler {
         if (!this.isActive() || this.field.isEmpty() || this.strength < MIN_STRENGTH)
             return;
         var minecraft = GameUtils.getMC();
-        var camera = minecraft.gameRenderer.mainCamera();
+        var camera = minecraft.gameRenderer.getMainCamera();
         var partialTick = minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         float seconds = ((this.ticks % 72000) + partialTick) / 20F;
-        GroundFogVolume.render(this.field, camera, minecraft.gameRenderer.mainRenderTarget(),
+        var main = minecraft.getMainRenderTarget();
+        var weather = minecraft.levelRenderer.getWeatherTarget();
+        var target = weather != null ? weather : main;
+        GroundFogVolume.render(this.field, camera, target, main,
                 this.config.fogOptions.groundFogQuality, this.strength, this.driftX, this.driftZ, seconds);
     }
 
@@ -293,7 +296,7 @@ public class GroundFogHandler extends AbstractClientHandler {
         @Override
         public int light(int x, int y, int z) {
             assert this.level != null;
-            return LightCoordsUtil.getLightCoords(this.level, this.pos.set(x, y, z));
+            return LevelRenderer.getLightCoords(this.level, this.pos.set(x, y, z));
         }
     }
 }

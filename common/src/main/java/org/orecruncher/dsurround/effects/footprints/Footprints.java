@@ -3,13 +3,14 @@
 
 package org.orecruncher.dsurround.effects.footprints;
 
+import com.mojang.blaze3d.pipeline.BlendFunction;
+import com.mojang.blaze3d.pipeline.ColorTargetState;
+import com.mojang.blaze3d.pipeline.DepthStencilState;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.platform.CompareOp;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.renderpearl.api.pipeline.BlendFunction;
-import com.mojang.renderpearl.api.pipeline.ColorTargetState;
-import com.mojang.renderpearl.api.pipeline.CompareOp;
-import com.mojang.renderpearl.api.pipeline.DepthStencilState;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
@@ -18,7 +19,6 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.tags.BlockTags;
-import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Util;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -52,14 +52,17 @@ public final class Footprints {
 
     // Vanilla's text with a polygon offset, without its depth writes: translucent blocks are drawn after these, and a print
     // on ice or glass would otherwise keep the block from being drawn under it
-    private static final RenderPipeline PIPELINE = RenderPipeline.builder(RenderPipelines.WORLD_TEXT_SNIPPET)
+    private static final RenderPipeline PIPELINE = RenderPipeline.builder(RenderPipelines.TEXT_SNIPPET, RenderPipelines.FOG_SNIPPET)
             .withLocation(Constants.asId("pipeline/footprints"))
+            .withVertexShader("core/rendertype_text")
+            .withFragmentShader("core/rendertype_text")
+            .withSampler("Sampler0")
+            .withSampler("Sampler2")
             .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-            .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false, 1F, 10F))
+            .withDepthStencilState(new DepthStencilState(CompareOp.LESS_THAN_OR_EQUAL, false, -1F, -10F))
             .build();
     private static final Function<Identifier, RenderType> RENDER_TYPE = Util.memoize(texture -> RenderType.create("dsurround_footprints",
             RenderSetup.builder(PIPELINE)
-                    .setOitPipelines(RenderPipelines.OIT_TEXT_POLYGON_OFFSET)
                     .withTexture("Sampler0", texture)
                     .useLightmap()
                     .sortOnUpload()
@@ -195,7 +198,7 @@ public final class Footprints {
             this.prints.pollFirst();
         // Where the print is: above a full block, in a snow layer
         var above = BlockPos.containing(x, y, z);
-        int light = LightCoordsUtil.getLightCoords(level, above);
+        int light = LevelRenderer.getLightCoords(level, above);
         this.prints.addLast(new Print(x, y + LIFT, z, yawDegrees, scale, style, rightFoot, light, ground.immutable(),
                 state, GroundWetness.openToRain(level, above), life, color, strength, tracked));
     }

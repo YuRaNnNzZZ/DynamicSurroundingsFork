@@ -1,5 +1,4 @@
 #version 330
-#extension GL_ARB_separate_shader_objects : require
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2023-2026 OreCruncher - https://github.com/OreCruncher/DynamicSurroundingsFabric
 
@@ -11,10 +10,10 @@
 uniform sampler2D NoiseSampler;
 #endif
 
-layout(location = 0) in vec2 texCoord0;
-layout(location = 1) in vec4 vertexColor;
+in vec2 texCoord0;
+in vec4 vertexColor;
 
-layout(location = 0) out vec4 fragColor;
+out vec4 fragColor;
 
 // The core's half width, as a share of the ribbon's: one over LightningRenderer.HALO
 const float CORE_WIDTH = 0.125;
@@ -24,7 +23,7 @@ const float CELL_STEP = 4.0;
 const float NOISE_SIZE = 128.0;
 
 #ifndef CORE
-#include <dsurround:noise.glsl>
+#moj_import <dsurround:noise.glsl>
 #endif
 
 void main() {

@@ -419,8 +419,11 @@ public class WorldActorHandler extends AbstractClientHandler {
         for (var actor : this.actors)
             if (actor instanceof Apparition apparition)
                 poses.add(apparition.pose(partialTick));
-        if (!poses.isEmpty())
-            ApparitionRenderer.draw(poses, minecraft.gameRenderer.mainCamera(), minecraft.gameRenderer.mainRenderTarget());
+        if (!poses.isEmpty()) {
+            var weather = minecraft.levelRenderer.getWeatherTarget();
+            var target = weather != null ? weather : minecraft.getMainRenderTarget();
+            ApparitionRenderer.draw(poses, minecraft.gameRenderer.getMainCamera(), target);
+        }
     }
 
     /**

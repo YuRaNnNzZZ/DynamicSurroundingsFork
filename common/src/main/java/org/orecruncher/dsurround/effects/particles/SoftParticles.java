@@ -3,29 +3,24 @@
 
 package org.orecruncher.dsurround.effects.particles;
 
+import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.blaze3d.buffers.Std140SizeCalculator;
+import com.mojang.blaze3d.pipeline.BlendFunction;
+import com.mojang.blaze3d.pipeline.ColorTargetState;
+import com.mojang.blaze3d.pipeline.DepthStencilState;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.platform.CompareOp;
+import com.mojang.blaze3d.platform.DestFactor;
+import com.mojang.blaze3d.platform.SourceFactor;
+import com.mojang.blaze3d.shaders.UniformType;
+import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.renderpearl.api.buffers.GpuBuffer;
-import com.mojang.renderpearl.api.commands.RenderPass;
-import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
-import com.mojang.renderpearl.api.pipeline.BlendFactor;
-import com.mojang.renderpearl.api.pipeline.BlendFunction;
-import com.mojang.renderpearl.api.pipeline.ColorTargetState;
-import com.mojang.renderpearl.api.pipeline.CompareOp;
-import com.mojang.renderpearl.api.pipeline.DepthStencilState;
-import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
-import com.mojang.renderpearl.api.pipeline.UniformType;
-import com.mojang.renderpearl.api.textures.FilterMode;
-import net.minecraft.client.Minecraft;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.particle.SingleQuadParticle;
-import net.minecraft.client.renderer.BindGroupLayouts;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.oit.OitPipelineSet;
-import net.minecraft.client.renderer.oit.OitStage;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.system.MemoryStack;
@@ -38,7 +33,6 @@ import org.orecruncher.dsurround.lib.compat.IrisCompat;
 import org.orecruncher.dsurround.lib.platform.FeatureConflict;
 
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 /**
@@ -62,27 +56,18 @@ public final class SoftParticles {
     private static final String SOFT_PARTICLE_INFO = "SoftParticleInfo";
     // Whether clip space depth runs 0 to 1 (1) or -1 to 1 (0), which the shader needs to turn depth into distance
     private static final int DEPTH_INFO_SIZE = new Std140SizeCalculator().putFloat().get();
-    /**
-     * The depth copy and its information, as a soft shader reads them (DepthSampler, SoftParticleInfo); bound by
-     * {@link #bindSoftDepth}
-     */
-    public static final BindGroupLayout SOFT_DEPTH_LAYOUT = BindGroupLayout.builder()
-            .withUniform(SOFT_PARTICLE_INFO, UniformType.UNIFORM_BUFFER)
-            .withUniform(DEPTH_SAMPLER, UniformType.COMBINED_IMAGE_SAMPLER)
-            .build();
 
     // Light added to what is behind, as much as the particle is opaque
-    private static final BlendFunction ADDITIVE = new BlendFunction(BlendFactor.SRC_ALPHA, BlendFactor.ONE);
+    private static final BlendFunction ADDITIVE = new BlendFunction(SourceFactor.SRC_ALPHA, DestFactor.ONE);
     // Vanilla's translucent particles, with depth writes off so the puffs don't hide each other
-    private static final DepthStencilState TEST_ONLY = new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false);
+    private static final DepthStencilState TEST_ONLY = new DepthStencilState(CompareOp.LESS_THAN_OR_EQUAL, false);
 
     /**
      * Waterfall mist: small puffs, so a short fade (0.4 blocks), or a puff near the water would be mostly faded out.
      * The distance is part of the pipeline; another distance would need a pipeline of its own.
      */
-    private static final RenderPipeline MIST_PIPELINE = particlePipeline("pipeline/waterfall_mist", Constants.asId("core/soft_particle"))
+    private static final RenderPipeline MIST_PIPELINE = withSoftDepth(particlePipeline("pipeline/waterfall_mist", Constants.asId("core/soft_particle")))
             .withShaderDefine("SOFT_DISTANCE", 0.4F)
-            .withBindGroupLayout(SOFT_DEPTH_LAYOUT)
             .build();
     // The same, drawn the vanilla way
     private static final RenderPipeline MIST_FALLBACK_PIPELINE = particlePipeline("pipeline/waterfall_mist_vanilla", null).build();
@@ -93,18 +78,16 @@ public final class SoftParticles {
      * anything under 0.1 alpha after the particle's own alpha is applied, so a faint puff fading out vanished all at
      * once as it crossed it; the soft shader tests the texture alone. Falls back to the mist's vanilla pipeline.
      */
-    private static final RenderPipeline PUFF_PIPELINE = particlePipeline("pipeline/vanilla_puff", Constants.asId("core/soft_particle"))
+    private static final RenderPipeline PUFF_PIPELINE = withSoftDepth(particlePipeline("pipeline/vanilla_puff", Constants.asId("core/soft_particle")))
             .withShaderDefine("SOFT_DISTANCE", 0.05F)
-            .withBindGroupLayout(SOFT_DEPTH_LAYOUT)
             .build();
 
     /**
      * Tongues of flame, sparks and molten droplets: soft, with a shorter fade (0.3 blocks), and adding their light to
      * what is behind them, so overlapping flames burn brighter.
      */
-    private static final RenderPipeline FLAME_PIPELINE = particlePipeline("pipeline/flame", Constants.asId("core/soft_particle"))
+    private static final RenderPipeline FLAME_PIPELINE = withSoftDepth(particlePipeline("pipeline/flame", Constants.asId("core/soft_particle")))
             .withShaderDefine("SOFT_DISTANCE", 0.3F)
-            .withBindGroupLayout(SOFT_DEPTH_LAYOUT)
             .withColorTargetState(new ColorTargetState(ADDITIVE))
             .build();
     // The same, drawn the vanilla way
@@ -117,35 +100,25 @@ public final class SoftParticles {
      * the face, which the flames' fade would all but hide when the skull is seen from the front. Drawn the vanilla way,
      * they use the flames' fallback.
      */
-    private static final RenderPipeline EYE_FLAME_PIPELINE = particlePipeline("pipeline/eye_flame", Constants.asId("core/soft_particle"))
+    private static final RenderPipeline EYE_FLAME_PIPELINE = withSoftDepth(particlePipeline("pipeline/eye_flame", Constants.asId("core/soft_particle")))
             .withShaderDefine("SOFT_DISTANCE", 0.02F)
-            .withBindGroupLayout(SOFT_DEPTH_LAYOUT)
             .withColorTargetState(new ColorTargetState(ADDITIVE))
             .build();
-
-    // The same again for Improved Transparency's stages, and the flames' way of drawing the vanilla way there
-    private static final OitPipelineSet MIST_OIT = softOit("waterfall_mist", 0.4F, false);
-    private static final OitPipelineSet PUFF_OIT = softOit("vanilla_puff", 0.05F, false);
-    private static final OitPipelineSet FLAME_OIT = softOit("flame", 0.3F, true);
-    private static final OitPipelineSet EYE_FLAME_OIT = softOit("eye_flame", 0.02F, true);
-    private static final OitPipelineSet FLAME_FALLBACK_OIT = oitPipelines("flame_vanilla", RenderPipeline.builder(RenderPipelines.OIT_PARTICLE_SNIPPET).withShaderDefine("OIT_ADDITIVE"));
 
     public static final ModShader SHADER = new ModShader(MIST_PIPELINE, "soft particles", "particles will be drawn without it", Library.LOGGER);
     public static final ModShader PUFF_SHADER = new ModShader(PUFF_PIPELINE, "vanilla style puffs", "they will be drawn with vanilla's shader", Library.LOGGER);
     public static final ModShader FLAME_SHADER = new ModShader(FLAME_PIPELINE, "soft flames", "flames will be drawn without it", Library.LOGGER);
     public static final ModShader EYE_FLAME_SHADER = new ModShader(EYE_FLAME_PIPELINE, "soft skull flames", "skull flames will be drawn without it", Library.LOGGER);
 
-    public static final SingleQuadParticle.Layer WATERFALL_MIST = new SingleQuadParticle.Layer(true, TextureAtlas.LOCATION_PARTICLES, MIST_PIPELINE, MIST_OIT);
-    public static final SingleQuadParticle.Layer VANILLA_PUFF = new SingleQuadParticle.Layer(true, TextureAtlas.LOCATION_PARTICLES, PUFF_PIPELINE, PUFF_OIT);
-    public static final SingleQuadParticle.Layer WATERFALL_MIST_FALLBACK = new SingleQuadParticle.Layer(true, TextureAtlas.LOCATION_PARTICLES, MIST_FALLBACK_PIPELINE, RenderPipelines.OIT_PARTICLE);
-    public static final SingleQuadParticle.Layer FLAME = new SingleQuadParticle.Layer(true, TextureAtlas.LOCATION_PARTICLES, FLAME_PIPELINE, FLAME_OIT);
-    public static final SingleQuadParticle.Layer FLAME_FALLBACK = new SingleQuadParticle.Layer(true, TextureAtlas.LOCATION_PARTICLES, FLAME_FALLBACK_PIPELINE, FLAME_FALLBACK_OIT);
-    public static final SingleQuadParticle.Layer EYE_FLAME = new SingleQuadParticle.Layer(true, TextureAtlas.LOCATION_PARTICLES, EYE_FLAME_PIPELINE, EYE_FLAME_OIT);
+    public static final SingleQuadParticle.Layer WATERFALL_MIST = new SingleQuadParticle.Layer(true, TextureAtlas.LOCATION_PARTICLES, MIST_PIPELINE);
+    public static final SingleQuadParticle.Layer VANILLA_PUFF = new SingleQuadParticle.Layer(true, TextureAtlas.LOCATION_PARTICLES, PUFF_PIPELINE);
+    public static final SingleQuadParticle.Layer WATERFALL_MIST_FALLBACK = new SingleQuadParticle.Layer(true, TextureAtlas.LOCATION_PARTICLES, MIST_FALLBACK_PIPELINE);
+    public static final SingleQuadParticle.Layer FLAME = new SingleQuadParticle.Layer(true, TextureAtlas.LOCATION_PARTICLES, FLAME_PIPELINE);
+    public static final SingleQuadParticle.Layer FLAME_FALLBACK = new SingleQuadParticle.Layer(true, TextureAtlas.LOCATION_PARTICLES, FLAME_FALLBACK_PIPELINE);
+    public static final SingleQuadParticle.Layer EYE_FLAME = new SingleQuadParticle.Layer(true, TextureAtlas.LOCATION_PARTICLES, EYE_FLAME_PIPELINE);
 
     // Each soft pipeline's vanilla equivalent, for when it can't be used
     private static final Map<RenderPipeline, RenderPipeline> FALLBACKS = new HashMap<>();
-    // The stages' shaders, compiled with the others; an effect's layer is chosen as it spawns, a stage's as it draws
-    private static final Map<RenderPipeline, ModShader> OIT_SHADERS = new HashMap<>();
 
     static {
         FALLBACKS.put(MIST_PIPELINE, MIST_FALLBACK_PIPELINE);
@@ -159,10 +132,6 @@ public final class SoftParticles {
         ParticleLayerTimers.register(FLAME_PIPELINE, ParticleLayerTimers.FLAMES);
         ParticleLayerTimers.register(FLAME_FALLBACK_PIPELINE, ParticleLayerTimers.FLAMES);
         ParticleLayerTimers.register(EYE_FLAME_PIPELINE, ParticleLayerTimers.EYE_FLAMES);
-        addOitFallbacks(MIST_OIT, RenderPipelines.OIT_PARTICLE, "soft particles");
-        addOitFallbacks(PUFF_OIT, RenderPipelines.OIT_PARTICLE, "vanilla style puffs");
-        addOitFallbacks(FLAME_OIT, FLAME_FALLBACK_OIT, "soft flames");
-        addOitFallbacks(EYE_FLAME_OIT, FLAME_FALLBACK_OIT, "soft skull flames");
 
         // The fallbacks draw while a shader pack is in use, with the pack's program for translucent particles
         IrisCompat.assignPipeline(MIST_FALLBACK_PIPELINE, IrisCompat.Program.PARTICLES_TRANSLUCENT);
@@ -192,49 +161,11 @@ public final class SoftParticles {
     }
 
     /**
-     * The stages of a soft particle, for Improved Transparency: vanilla's translucent particle's, with our shader
+     * Adds the depth copy and its information, as a soft shader reads them (DepthSampler, SoftParticleInfo); bound by
+     * {@link #bindSoftDepth}
      */
-    private static OitPipelineSet softOit(String name, float softDistance, boolean additive) {
-        var shader = Constants.asId("core/soft_particle");
-        var builder = RenderPipeline.builder(RenderPipelines.OIT_PARTICLE_SNIPPET)
-                .withVertexShader(shader)
-                .withFragmentShader(shader)
-                .withShaderDefine("SOFT_DISTANCE", softDistance)
-                .withBindGroupLayout(SOFT_DEPTH_LAYOUT);
-        if (additive)
-            builder.withShaderDefine("OIT_ADDITIVE");
-        return oitPipelines(name, builder);
-    }
-
-    /**
-     * A pipeline for each of Improved Transparency's stages, named as ours are (OitPipelineSet.Builder puts them in
-     * vanilla's namespace)
-     */
-    private static OitPipelineSet oitPipelines(String name, RenderPipeline.Builder builder) {
-        var base = builder.buildSnippet();
-        return new OitPipelineSet(
-                oitStage(base, RenderPipelines.OIT_DEPTH_BOUNDS_SNIPPET, "pipeline/oit_depth_bounds_" + name),
-                oitStage(base, RenderPipelines.OIT_TRANSMITTANCE_SNIPPET, "pipeline/oit_transmittance_" + name),
-                oitStage(base, RenderPipelines.OIT_ACCUMULATE_SNIPPET, "pipeline/oit_accumulate_" + name));
-    }
-
-    private static RenderPipeline oitStage(RenderPipeline.Snippet base, RenderPipeline.Snippet stage, String location) {
-        return RenderPipeline.builder(base, stage).withLocation(Constants.asId(location)).build();
-    }
-
-    private static void addOitFallbacks(OitPipelineSet soft, OitPipelineSet fallback, String effect) {
-        for (var stage : List.of(OitStage.DEPTH_BOUNDS, OitStage.TRANSMITTANCE, OitStage.ACCUMULATE)) {
-            var pipeline = soft.getPipeline(stage);
-            FALLBACKS.put(pipeline, fallback.getPipeline(stage));
-            OIT_SHADERS.put(pipeline, new ModShader(pipeline, effect, "they will be drawn without it with Improved Transparency on", Library.LOGGER));
-        }
-    }
-
-    /**
-     * The shaders of Improved Transparency's stages, for {@link org.orecruncher.dsurround.effects.ModShaders}
-     */
-    public static List<ModShader> oitShaders() {
-        return List.copyOf(OIT_SHADERS.values());
+    public static RenderPipeline.Builder withSoftDepth(RenderPipeline.Builder builder) {
+        return builder.withUniform(SOFT_PARTICLE_INFO, UniformType.UNIFORM_BUFFER).withSampler(DEPTH_SAMPLER);
     }
 
     /**
@@ -251,13 +182,13 @@ public final class SoftParticles {
     static RenderPipeline.Builder particlePipeline(String location, @Nullable net.minecraft.resources.Identifier shader) {
         var builder = RenderPipeline.builder()
                 .withLocation(Constants.asId(location))
-                .withBindGroupLayout(BindGroupLayouts.GLOBALS)
-                .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
-                .withBindGroupLayout(BindGroupLayouts.PROJECTION)
-                .withBindGroupLayout(BindGroupLayouts.FOG)
-                .withBindGroupLayout(BindGroupLayouts.SAMPLER0_SAMPLER2)
-                .withVertexBinding(0, DefaultVertexFormat.PARTICLE)
-                .withPrimitiveTopology(PrimitiveTopology.QUADS)
+                .withUniform("Globals", UniformType.UNIFORM_BUFFER)
+                .withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER)
+                .withUniform("Projection", UniformType.UNIFORM_BUFFER)
+                .withUniform("Fog", UniformType.UNIFORM_BUFFER)
+                .withSampler("Sampler0")
+                .withSampler("Sampler2")
+                .withVertexFormat(DefaultVertexFormat.PARTICLE, VertexFormat.Mode.QUADS)
                 .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
                 .withDepthStencilState(TEST_ONLY);
         if (shader != null)
@@ -301,44 +232,13 @@ public final class SoftParticles {
     }
 
     /**
-     * Once the level's translucent things are drawn: the depth they left, for the next frame's soft particles (their
-     * own render pass is open from the solid world on, so a copy can't be made before them this frame), and the lights
-     * and streaks, which are drawn apart from the particles. With Improved Transparency on, the copy made before its
-     * stages stands ({@link #captureBeforeTransparency}), and goes back to the target for everything of ours drawn from
-     * here: mist in the depth would otherwise hide the clouds and weather behind it, in a hole of its shape.
-     */
-    public static void renderWorld() {
-        var target = Minecraft.getInstance().gameRenderer.mainRenderTarget();
-        if (!improvedTransparency())
-            captureSceneDepth(target);
-        else if (hasSceneDepth())
-            DEPTH_SAFE.run(() -> DEPTH_COPY.copyTo(target), () -> {});
-        var transforms = RenderSystem.getDynamicUniforms().writeTransform(RenderSystem.getModelViewMatrixCopy());
-        PointLights.draw(target);
-        Streaks.draw(target, transforms);
-    }
-
-    /**
-     * With Improved Transparency on, as its stages are about to start: this frame's depth, for the particles in them and
-     * everything after them. A copy made later won't do: by then the stages have written the nearest translucent thing
-     * to the depth, the faintest edge of a particle included. A particle would fade out against where it just was, the
-     * lights would pick out those edges as specks in the air, and ground fog and clouds would stop at them, as if at a
-     * wall.
-     */
-    public static void captureBeforeTransparency() {
-        captureSceneDepth(Minecraft.getInstance().gameRenderer.mainRenderTarget());
-    }
-
-    /**
      * Called before translucent particles are drawn, outside any render pass: copies the scene's depth as it is now
      * from {@code target}, the target the particles are drawn to, for the shaders that need to know what is behind
      * them. On a failure the copy isn't used this frame, and soft particles are drawn the vanilla way.
      */
     public static void captureSceneDepth(RenderTarget target) {
         depthCaptured = false;
-        // With Improved Transparency on, ground fog and dust need this copy too: one made after the stages has the
-        // particles' edges in it
-        if (!improvedTransparency() && !SHADER.isUsable() && !FLAME_SHADER.isUsable() && !PointLights.isActive())
+        if (!SHADER.isUsable() && !FLAME_SHADER.isUsable() && !PointLights.isActive())
             return;
         DEPTH_SAFE.run(() -> {
             DEPTH_COPY.copyFrom(target);
@@ -347,8 +247,11 @@ public final class SoftParticles {
         }, () -> depthCaptured = false);
     }
 
-    private static boolean improvedTransparency() {
-        return Minecraft.getInstance().gameRenderer.useImprovedTransparency();
+    /**
+     * The frame is done: the copy isn't used again until captured next frame
+     */
+    public static void endFrame() {
+        depthCaptured = false;
     }
 
     /**
@@ -358,8 +261,6 @@ public final class SoftParticles {
      * @return whether the copy is ready to bind with {@link #bindSoftDepth}
      */
     public static boolean captureDepth(RenderTarget source) {
-        if (improvedTransparency() && hasSceneDepth())
-            return true;
         depthCaptured = false;
         DEPTH_SAFE.run(() -> {
             DEPTH_COPY.copyFrom(source);
@@ -370,7 +271,7 @@ public final class SoftParticles {
     }
 
     /**
-     * Binds the depth copy and its information to a pass whose pipeline has {@link #SOFT_DEPTH_LAYOUT}.
+     * Binds the depth copy and its information to a pass whose pipeline has {@link #withSoftDepth}.
      */
     public static void bindSoftDepth(RenderPass pass) {
         bindSceneDepth(pass);
@@ -388,7 +289,7 @@ public final class SoftParticles {
      * Binds the depth copy, as DepthSampler, to a pass whose pipeline reads it.
      */
     public static void bindSceneDepth(RenderPass pass) {
-        pass.setUniform(DEPTH_SAMPLER, DEPTH_COPY.view(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
+        pass.bindTexture(DEPTH_SAMPLER, DEPTH_COPY.view(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
     }
 
     /**
@@ -399,8 +300,7 @@ public final class SoftParticles {
         var fallback = FALLBACKS.get(pipeline);
         if (fallback == null)
             return pipeline;
-        var shader = OIT_SHADERS.get(pipeline);
-        return hasSceneDepth() && (shader == null || shader.isUsable()) ? pipeline : fallback;
+        return hasSceneDepth() ? pipeline : fallback;
     }
 
     /**
@@ -415,7 +315,7 @@ public final class SoftParticles {
         if (depthInfo != null)
             return;
         var device = RenderSystem.getDevice();
-        var zeroToOne = device.getDeviceInfo().isZZeroToOne();
+        var zeroToOne = device.isZZeroToOne();
         try (var stack = MemoryStack.stackPush()) {
             var data = Std140Builder.onStack(stack, DEPTH_INFO_SIZE).putFloat(zeroToOne ? 1F : 0F).get();
             depthInfo = device.createBuffer(() -> "Dynamic Surroundings depth info UBO", GpuBuffer.USAGE_UNIFORM, data);

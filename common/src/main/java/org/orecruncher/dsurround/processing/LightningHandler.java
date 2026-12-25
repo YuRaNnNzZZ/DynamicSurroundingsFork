@@ -13,6 +13,7 @@ import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.core.SectionPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.entity.LightningBolt;
@@ -305,7 +306,7 @@ public class LightningHandler extends AbstractClientHandler {
     private static float cloudHeight(ClientLevel level) {
         var attributes = level.environmentAttributes();
         var at = cameraPosition();
-        if (attributes.getValue(EnvironmentAttributes.CLOUD_COLOR, at).w() == 0F)
+        if (ARGB.alpha(attributes.getValue(EnvironmentAttributes.CLOUD_COLOR, at)) == 0)
             return Float.NaN;
         return attributes.getValue(EnvironmentAttributes.CLOUD_HEIGHT, at);
     }
@@ -320,7 +321,7 @@ public class LightningHandler extends AbstractClientHandler {
     }
 
     private static Vec3 cameraPosition() {
-        return GameUtils.getMC().gameRenderer.mainCamera().position();
+        return GameUtils.getMC().gameRenderer.getMainCamera().position();
     }
 
     /**
@@ -368,9 +369,11 @@ public class LightningHandler extends AbstractClientHandler {
             this.toDraw.add(active.strike);
         var minecraft = GameUtils.getMC();
         var partialTick = minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        var weather = minecraft.levelRenderer.getWeatherTarget();
+        var target = weather != null ? weather : minecraft.getMainRenderTarget();
         // How far the view reaches in this frame's fog, which dims far strikes. And the cloud's glow drawn only when the
         // mod's clouds aren't there to be lit by it (see lightClouds)
-        this.drawn = LightningRenderer.draw(this.toDraw, minecraft.gameRenderer.mainCamera(), minecraft.gameRenderer.mainRenderTarget(),
+        this.drawn = LightningRenderer.draw(this.toDraw, minecraft.gameRenderer.getMainCamera(), target,
                 level.getGameTime() + partialTick, this.fogHandler.viewReach(), !this.clouds.isLit());
     }
 
@@ -434,7 +437,7 @@ public class LightningHandler extends AbstractClientHandler {
         var level = GameUtils.getWorld().orElse(null);
         if (level == null || !this.isActive())
             return false;
-        var camera = GameUtils.getMC().gameRenderer.mainCamera();
+        var camera = GameUtils.getMC().gameRenderer.getMainCamera();
         var look = camera.forwardVector();
         double lx = look.x(), lz = look.z();
         double length = Math.sqrt(lx * lx + lz * lz);

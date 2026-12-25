@@ -3,24 +3,24 @@
 
 package org.orecruncher.dsurround.effects.lightning;
 
+import com.mojang.blaze3d.pipeline.BlendFunction;
+import com.mojang.blaze3d.pipeline.ColorTargetState;
+import com.mojang.blaze3d.pipeline.DepthStencilState;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.platform.CompareOp;
+import com.mojang.blaze3d.platform.DestFactor;
+import com.mojang.blaze3d.platform.SourceFactor;
+import com.mojang.blaze3d.shaders.UniformType;
+import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.renderpearl.api.commands.RenderPass;
-import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
-import com.mojang.renderpearl.api.pipeline.BlendFactor;
-import com.mojang.renderpearl.api.pipeline.BlendFunction;
-import com.mojang.renderpearl.api.pipeline.ColorTargetState;
-import com.mojang.renderpearl.api.pipeline.CompareOp;
-import com.mojang.renderpearl.api.pipeline.DepthStencilState;
-import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
-import com.mojang.renderpearl.api.pipeline.UniformType;
-import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Camera;
-import net.minecraft.client.renderer.BindGroupLayouts;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
@@ -59,10 +59,9 @@ import java.util.function.Consumer;
 public final class LightningRenderer {
 
     private static final String NOISE_SAMPLER = "NoiseSampler";
-    private static final BindGroupLayout NOISE_LAYOUT = BindGroupLayout.builder().withUniform(NOISE_SAMPLER, UniformType.COMBINED_IMAGE_SAMPLER).build();
     // Light, added to what is there
-    private static final BlendFunction ADD = new BlendFunction(BlendFactor.ONE, BlendFactor.ONE);
-    private static final DepthStencilState TEST_ONLY = new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false);
+    private static final BlendFunction ADD = new BlendFunction(SourceFactor.ONE, DestFactor.ONE);
+    private static final DepthStencilState TEST_ONLY = new DepthStencilState(CompareOp.LESS_THAN_OR_EQUAL, false);
 
     // Channels, with their white core, and the cloud's glow, without
     private static final RenderPipeline CHANNELS_PIPELINE = pipeline("pipeline/lightning_channels", true);
@@ -138,11 +137,10 @@ public final class LightningRenderer {
                 .withLocation(Constants.asId(location))
                 .withVertexShader(Constants.asId("core/lightning"))
                 .withFragmentShader(Constants.asId("core/lightning"))
-                .withBindGroupLayout(BindGroupLayouts.GLOBALS)
-                .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
-                .withBindGroupLayout(BindGroupLayouts.PROJECTION)
-                .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
-                .withPrimitiveTopology(PrimitiveTopology.QUADS)
+                .withUniform("Globals", UniformType.UNIFORM_BUFFER)
+                .withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER)
+                .withUniform("Projection", UniformType.UNIFORM_BUFFER)
+                .withVertexFormat(DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS)
                 .withColorTargetState(new ColorTargetState(ADD))
                 .withDepthStencilState(TEST_ONLY)
                 .withCull(false);
@@ -150,7 +148,7 @@ public final class LightningRenderer {
         if (channels)
             builder.withShaderDefine("CORE");
         else
-            builder.withBindGroupLayout(NOISE_LAYOUT);
+            builder.withSampler(NOISE_SAMPLER);
         return builder.build();
     }
 
@@ -196,7 +194,7 @@ public final class LightningRenderer {
         if (noise == null)
             noise = NoiseTexture.create(NOISE_SIZE, 0x6C69676EL);
         var view = noise.getTextureView();
-        return pass -> pass.setUniform(NOISE_SAMPLER, view, RenderSystem.getSamplerCache().getRepeat(FilterMode.LINEAR));
+        return pass -> pass.bindTexture(NOISE_SAMPLER, view, RenderSystem.getSamplerCache().getRepeat(FilterMode.LINEAR));
     }
 
     private static QuadWriter quads() {

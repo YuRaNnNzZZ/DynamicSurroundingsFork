@@ -5,8 +5,7 @@ package org.orecruncher.dsurround.effects;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
-import com.mojang.renderpearl.api.GpuFormat;
-import com.mojang.renderpearl.api.textures.GpuTextureView;
+import com.mojang.blaze3d.textures.GpuTextureView;
 import org.jetbrains.annotations.Nullable;
 
 import java.lang.reflect.Constructor;
@@ -86,7 +85,7 @@ public final class DepthCopy {
         @Nullable
         private static Constructor<TextureTarget> findConstructor() {
             try {
-                return TextureTarget.class.getConstructor(String.class, int.class, int.class, boolean.class, boolean.class, GpuFormat.class);
+                return TextureTarget.class.getConstructor(String.class, int.class, int.class, boolean.class, boolean.class);
             } catch (NoSuchMethodException e) {
                 return null;
             }
@@ -105,13 +104,13 @@ public final class DepthCopy {
         static TextureTarget create(String label, int width, int height, boolean stencil) {
             if (stencil && WITH_STENCIL != null) {
                 try {
-                    return WITH_STENCIL.newInstance(label, width, height, true, true, GpuFormat.RGBA8_UNORM);
+                    return WITH_STENCIL.newInstance(label, width, height, true, true);
                 } catch (ReflectiveOperationException | RuntimeException e) {
                     // Without a stencil buffer the formats differ and the depth copy fails, which turns the effects
                     // off; but this only happens if reflection breaks
                 }
             }
-            return new TextureTarget(label, width, height, GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT);
+            return new TextureTarget(label, width, height, true);
         }
     }
 }

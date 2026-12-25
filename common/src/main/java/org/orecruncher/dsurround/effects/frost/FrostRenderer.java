@@ -3,17 +3,15 @@
 
 package org.orecruncher.dsurround.effects.frost;
 
+import com.mojang.blaze3d.pipeline.BlendFunction;
+import com.mojang.blaze3d.pipeline.ColorTargetState;
+import com.mojang.blaze3d.pipeline.DepthStencilState;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.platform.CompareOp;
+import com.mojang.blaze3d.shaders.UniformType;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
-import com.mojang.renderpearl.api.pipeline.BlendFunction;
-import com.mojang.renderpearl.api.pipeline.ColorTargetState;
-import com.mojang.renderpearl.api.pipeline.CompareOp;
-import com.mojang.renderpearl.api.pipeline.DepthStencilState;
-import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
-import com.mojang.renderpearl.api.pipeline.UniformType;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Camera;
-import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import org.orecruncher.dsurround.Constants;
@@ -33,15 +31,13 @@ import java.util.List;
  */
 public final class FrostRenderer {
 
-    private static final BindGroupLayout DEPTH_COPY_LAYOUT = BindGroupLayout.builder().withUniform("DepthSampler", UniformType.COMBINED_IMAGE_SAMPLER).build();
-
     /**
      * Drawn after the translucent blocks, its depth tested in the shader against a copy of what they left, bound as
      * DepthSampler. Writes no depth.
      */
     public static final ModShader SHADER = new ModShader(
             pipeline("pipeline/window_frost")
-                    .withBindGroupLayout(DEPTH_COPY_LAYOUT)
+                    .withSampler("DepthSampler")
                     .withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, false))
                     .build(),
             "window frost", "windows will not frost", Library.LOGGER);
@@ -89,13 +85,13 @@ public final class FrostRenderer {
                 .withVertexShader(Constants.asId("core/window_frost"))
                 .withFragmentShader(Constants.asId("core/window_frost"))
                 .withShaderDefine("FADE_DISTANCE", (float) FrostField.RANGE)
-                .withBindGroupLayout(BindGroupLayouts.GLOBALS)
-                .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
-                .withBindGroupLayout(BindGroupLayouts.PROJECTION)
-                .withBindGroupLayout(BindGroupLayouts.FOG)
-                .withBindGroupLayout(BindGroupLayouts.SAMPLER0_SAMPLER2)
-                .withVertexBinding(0, DefaultVertexFormat.PARTICLE)
-                .withPrimitiveTopology(PrimitiveTopology.QUADS)
+                .withUniform("Globals", UniformType.UNIFORM_BUFFER)
+                .withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER)
+                .withUniform("Projection", UniformType.UNIFORM_BUFFER)
+                .withUniform("Fog", UniformType.UNIFORM_BUFFER)
+                .withSampler("Sampler0")
+                .withSampler("Sampler2")
+                .withVertexFormat(DefaultVertexFormat.PARTICLE, VertexFormat.Mode.QUADS)
                 .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA))
                 .withCull(false);
     }

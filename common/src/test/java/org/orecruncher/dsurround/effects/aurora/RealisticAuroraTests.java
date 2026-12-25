@@ -519,9 +519,9 @@ public class RealisticAuroraTests {
     }
 
     // A frame looking from a camera turned up or down by the given degrees (negative: down), through a perspective as
-    // the game makes it (70 degrees, 16:9, reverse-Z)
+    // the game makes it (70 degrees, 16:9, standard-Z)
     private static RealisticAuroraFrame looking(float pitchDegrees) {
-        var projection = new Matrix4f().perspective((float) Math.toRadians(70), 16F / 9F, 1000F, 0.05F, true);
+        var projection = new Matrix4f().perspective((float) Math.toRadians(70), 16F / 9F, 0.05F, 1000F, false);
         var view = new Matrix4f().rotationX((float) Math.toRadians(-pitchDegrees));
         return new RealisticAuroraFrame(new Matrix4f(projection).mul(view).invert(),
                 new float[RealisticAuroraFrame.VECTORS * 4]);

@@ -15,10 +15,7 @@
     "minecraft:soul_soil",
     "minecraft:moss_carpet",
     "minecraft:hay_block",
-    "#minecraft:wool_slabs",
-    "#minecraft:wool_stairs",
     "minecraft:pale_moss_carpet",
-    "minecraft:leaf_litter",
-    "minecraft:straw_bed"
+    "minecraft:leaf_litter"
   ]
 }

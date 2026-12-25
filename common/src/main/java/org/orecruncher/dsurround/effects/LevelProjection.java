@@ -32,7 +32,7 @@ public final class LevelProjection {
      */
     public static Matrix4fc get() {
         if (!captured) {
-            var camera = Minecraft.getInstance().gameRenderer.mainCamera();
+            var camera = Minecraft.getInstance().gameRenderer.getMainCamera();
             camera.getViewRotationProjectionMatrix(PROJECTION).mul(camera.getViewRotationMatrix(ROTATION).invert());
         }
         return PROJECTION;

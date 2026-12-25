@@ -33,7 +33,6 @@ import org.orecruncher.dsurround.eventing.IClientStarted;
 import org.orecruncher.dsurround.eventing.IConfigChangedEvent;
 import org.orecruncher.dsurround.eventing.IReloadEvent;
 import org.orecruncher.dsurround.eventing.ITagSync;
-import org.orecruncher.dsurround.eventing.IWorldRender;
 import org.orecruncher.dsurround.gui.keyboard.KeyBindings;
 import org.orecruncher.dsurround.gui.overlay.OverlayManager;
 import org.orecruncher.dsurround.lib.GameUtils;
@@ -160,7 +159,6 @@ public final class Client {
         // Do the handlers
         Handlers.registerHandlers();
 
-        IWorldRender.EVENT.register(SoftParticles::renderWorld, IWorldRender.PARTICLE_LIGHTS);
         IClientStarted.EVENT.register(Client::onComplete, HandlerPriority.VERY_HIGH);
         IClientConnect.EVENT.register(Client::onConnect, HandlerPriority.LOW);
 

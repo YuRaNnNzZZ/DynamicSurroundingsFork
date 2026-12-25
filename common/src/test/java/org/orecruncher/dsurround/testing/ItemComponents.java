@@ -22,7 +22,7 @@ public final class ItemComponents {
     public static synchronized void bind() {
         if (bound)
             return;
-        var lookup = VanillaRegistries.createReloadableLookup(VanillaRegistries.createWorldLookup());
+        var lookup = VanillaRegistries.createLookup();
         BuiltInRegistries.DATA_COMPONENT_INITIALIZERS.build(lookup).forEach(DataComponentInitializers.PendingComponents::apply);
         bound = true;
     }

@@ -1,5 +1,4 @@
 #version 330
-#extension GL_ARB_separate_shader_objects : require
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2023-2026 OreCruncher - https://github.com/OreCruncher/DynamicSurroundingsFabric
 
@@ -21,14 +20,14 @@
 // white rather than cutting off. Photographs show violet only at the tops of rays, never apart from them, and no band
 // along the horizon (the purple glow over the sky and the pink band came from AI-made pictures, and went).
 
-#include <dsurround:aurora_cinematic.glsl>
+#moj_import <dsurround:aurora_cinematic.glsl>
 
 // A random value a texel, read smoothly between texels and repeating (NoiseTexture)
 uniform sampler2D NoiseSampler;
 
-layout(location = 0) in vec2 screenPos;
+in vec2 screenPos;
 
-layout(location = 0) out vec4 fragColor;
+out vec4 fragColor;
 
 // How many times farther a curl's twist reaches along its ribbon than across it (CinematicAurora.CURL_STRETCH)
 const float CURL_STRETCH = 2.5;
@@ -98,7 +97,7 @@ const float TINT_DEPTH = 60.0;
 const float TINT_HEIGHT = 30.0;
 const vec3 TINT_COLOR = vec3(0.16, 0.86, 0.62);
 
-#include <dsurround:noise.glsl>
+#moj_import <dsurround:noise.glsl>
 
 // How far along a line of sight, going up at the sine mu from the ground, it reaches the height h
 float shell_distance(float mu, float h) {
@@ -310,7 +309,7 @@ vec3 ribbon_light(int i, vec3 view, float mu, float t, float path, float halo) {
 void main() {
     // The pixel's direction: from one point along its line of sight to another further along it, not from the camera,
     // which view bobbing moves (see aurora_realistic.fsh)
-    vec4 near = InvViewProj * vec4(screenPos, 1.0, 1.0);
+    vec4 near = InvViewProj * vec4(screenPos, -1.0, 1.0);
     vec4 far = InvViewProj * vec4(screenPos, 0.5, 1.0);
     vec3 view = normalize(far.xyz / far.w - near.xyz / near.w);
     if (view.y < -0.01 || Frame.y <= 0.0) {

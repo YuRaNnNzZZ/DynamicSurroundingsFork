@@ -1,5 +1,4 @@
 #version 330
-#extension GL_ARB_separate_shader_objects : require
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2023-2026 OreCruncher - https://github.com/OreCruncher/DynamicSurroundingsFabric
 
@@ -9,17 +8,14 @@
 // counted: the others saw something else (a tree in front, the sky beside a hill), so blending them in would smear the
 // mist across the edge.
 //
-// How far each of the mist's pixels' lines of sight went, the march wrote alongside the mist (DistanceSampler); this
-// pixel's own is read from the scene's depth.
+// How far each of the mist's pixels' lines of sight went, and this pixel's own, are read from the scene's depth.
 
-#include <dsurround:ground_fog.glsl>
+#moj_import <dsurround:ground_fog.glsl>
 
 uniform sampler2D MistSampler;
 uniform sampler2D DepthSampler;
-// How far along the view each of the mist's pixels' line of sight went, from the march
-uniform sampler2D DistanceSampler;
 
-layout(location = 0) out vec4 fragColor;
+out vec4 fragColor;
 
 // How far along the view the line of sight through a screen pixel goes, in blocks
 float distanceAt(ivec2 pixel) {
@@ -54,7 +50,7 @@ void main() {
     float differences[4];
     float least = 1e30;
     for (int k = 0; k < 4; k++) {
-        distances[k] = texelFetch(DistanceSampler, taps[k], 0).r;
+        distances[k] = distance_at(DepthSampler, min(taps[k] * int(Scale), ivec2(FullSize) - 1));
         differences[k] = abs(distances[k] - here);
         least = min(least, differences[k]);
     }

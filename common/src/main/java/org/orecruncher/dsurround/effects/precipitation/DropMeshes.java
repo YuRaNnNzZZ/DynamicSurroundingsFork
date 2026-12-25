@@ -105,11 +105,9 @@ public final class DropMeshes implements AutoCloseable {
      * @param scales     how big rain and snow are drawn
      * @param rainColor  the rain's color, the drops on windows' too
      * @param spot       the damp spots' sprite, from the particle atlas
-     * @param gpuDrops   whether the drops and what they left are made on the GPU (see {@link GpuDrops} and
-     *                   {@link GpuMarks}), and not built here
      */
     public record Style(List<Snowflakes.Flake> snowflakes, int largest, TextureAtlasSprite[] dust, DropScales scales,
-                        RainColor rainColor, TextureAtlasSprite spot, boolean gpuDrops) {
+                        RainColor rainColor, TextureAtlasSprite spot) {
 
         List<String> differences(Style other) {
             var changed = new ArrayList<String>();
@@ -125,8 +123,6 @@ public final class DropMeshes implements AutoCloseable {
                 changed.add("rain color %s to %s".formatted(this.rainColor, other.rainColor));
             if (this.spot != other.spot)
                 changed.add("damp spot sprite");
-            if (this.gpuDrops != other.gpuDrops)
-                changed.add("rain, snow and dust made on the GPU");
             return changed;
         }
     }
@@ -311,27 +307,8 @@ public final class DropMeshes implements AutoCloseable {
 
     // On the executor's thread
     private void build(Request request) {
-        if (request.style().gpuDrops()) {
-            // All made on the GPU: what is left here is packing what changed since the last tick, so the render thread
-            // only uploads it
-            pack(request);
-            return;
-        }
         for (var kind : KINDS)
             build(kind, this.ahead[kind.ordinal()], request);
-    }
-
-    /**
-     * Packs the drops and what they left, if they changed since they were last, for the GPU (see {@link GpuDrops},
-     * {@link GpuMarks}), around the request's camera
-     */
-    static void pack(Request request) {
-        var sources = request.sources();
-        var cam = request.view().position();
-        sources.field().packed(cam.x, cam.y, cam.z);
-        sources.flecks().packed(cam.x, cam.y, cam.z);
-        sources.streaks().packed(cam.x, cam.y, cam.z);
-        sources.spots().packed(cam.x, cam.y, cam.z);
     }
 
     /**

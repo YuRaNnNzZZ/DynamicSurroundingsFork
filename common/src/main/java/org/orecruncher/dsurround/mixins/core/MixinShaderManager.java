@@ -20,7 +20,7 @@ public class MixinShaderManager {
      * so each effect knows whether it can be drawn. Not reached if vanilla's own shaders failed, in which case the
      * game reloads again with its default resources.
      */
-    @Inject(method = "apply(Lcom/mojang/renderpearl/api/device/GpuDevice;Lnet/minecraft/client/renderer/ShaderManager$PendingResults;)V", at = @At("TAIL"))
+    @Inject(method = "apply(Lnet/minecraft/client/renderer/ShaderManager$Configs;Lnet/minecraft/server/packs/resources/ResourceManager;Lnet/minecraft/util/profiling/ProfilerFiller;)V", at = @At("TAIL"))
     private void dsurround$compileModShaders(CallbackInfo ci) {
         ModShaders.SHADERS.forEach(ModShader::validate);
         SoftParticles.onShadersReloaded();

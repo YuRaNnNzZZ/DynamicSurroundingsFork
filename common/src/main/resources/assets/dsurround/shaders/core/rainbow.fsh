@@ -1,5 +1,4 @@
 #version 330
-#extension GL_ARB_separate_shader_objects : require
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2023-2026 OreCruncher - https://github.com/OreCruncher/DynamicSurroundingsFabric
 
@@ -18,14 +17,14 @@
 //
 // A moonbow is the same opposite the moon, in moonlight (Sunlight, dimmed), its colors paled (Patches.z).
 
-#include <dsurround:rainbow.glsl>
+#moj_import <dsurround:rainbow.glsl>
 
 // Two rows over 0 to MAX_DEGREES from the point opposite the sun: the primary bow's light, then the secondary's
 uniform sampler2D SpectrumSampler;
 
-layout(location = 0) in vec2 screenPos;
+in vec2 screenPos;
 
-layout(location = 0) out vec4 fragColor;
+out vec4 fragColor;
 
 // The cosine of the furthest from the point opposite the sun any light is drawn: 56 degrees, past the secondary bow's
 // softened outer edge. The light outside the secondary, brighter than Alexander's band, fades on out to here
@@ -68,7 +67,7 @@ float noise(float x) {
 void main() {
     // The pixel's direction: from one point along its line of sight to another further along it, so view bobbing
     // doesn't swing it (see the realistic aurora's)
-    vec4 near = InvViewProj * vec4(screenPos, 1.0, 1.0);
+    vec4 near = InvViewProj * vec4(screenPos, -1.0, 1.0);
     vec4 far = InvViewProj * vec4(screenPos, 0.5, 1.0);
     vec3 view = normalize(far.xyz / far.w - near.xyz / near.w);
     float toward = dot(view, Antisolar.xyz);

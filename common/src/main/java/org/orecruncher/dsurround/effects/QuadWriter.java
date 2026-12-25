@@ -4,7 +4,7 @@
 package org.orecruncher.dsurround.effects;
 
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.util.ARGB;
 import org.lwjgl.system.MemoryUtil;
 

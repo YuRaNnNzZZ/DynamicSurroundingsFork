@@ -37,7 +37,7 @@ layout(std140) uniform GroundFogInfo {
     float DepthZeroToOne;
 };
 
-// How far nothing is: the sky, whose depth is 0 (the depth is reversed: near is 1), can't be turned into a distance
+// How far nothing is: the sky, whose depth is 1 (standard depth: near is 0, far is 1), can't be turned into a distance
 const float FAR_AWAY = 1.0e6;
 
 // A depth buffer value as normalized device coordinates' z
@@ -48,7 +48,7 @@ float depth_to_ndc(float depth) {
 // How far along the view the line of sight through a screen pixel goes, in blocks, from the scene's depth there: enough
 // to tell whether two pixels looked about as far. For a pixel within the screen whose depth has been read already
 float distance_from_depth(float depth, ivec2 pixel) {
-    if (depth <= 0.0) {
+    if (depth >= 1.0) {
         return FAR_AWAY;
     }
     vec2 uv = (vec2(pixel) + 0.5) / FullSize;

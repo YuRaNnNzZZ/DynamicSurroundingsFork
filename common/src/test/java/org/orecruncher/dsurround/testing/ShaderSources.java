@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public final class ShaderSources {
 
-    private static final Pattern INCLUDE = Pattern.compile("^\\s*#include\\s*<([a-z0-9_.-]+):([a-z0-9_./-]+)>", Pattern.MULTILINE);
+    private static final Pattern INCLUDE = Pattern.compile("^\\s*#moj_import\\s*<([a-z0-9_.-]+):([a-z0-9_./-]+)>", Pattern.MULTILINE);
     private static final Pattern CONDITION = Pattern.compile("^\\s*#(ifdef|ifndef|if|else|endif)\\b\\s*(\\w*)");
     private static final Pattern DEFINE_NAME = Pattern.compile("^\\s*#define\\s+(\\w+)");
     private static final Pattern DEFINE = Pattern.compile("^\\s*#define\\s+(\\w+)\\s+(\\S+)", Pattern.MULTILINE);

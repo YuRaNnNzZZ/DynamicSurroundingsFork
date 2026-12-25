@@ -48,18 +48,17 @@ public class MixinHelpers {
     public static final Guard STORM_RAIN_LEVEL_GUARD = Guard.named("Storm rain level");
     public static final Guard RAIN_SOUND_GUARD = Guard.named("Storm rain sound");
     /**
-     * Whether the level renderer's main pass is running: particle weather is drawn in place of vanilla's only then
+     * Whether the level renderer's weather pass is running: particle weather is drawn in place of vanilla's only then
      * (see MixinLevelRenderer). Render thread only.
      */
-    public static boolean inLevelMainPass;
+    public static boolean inLevelWeatherPass;
     /**
-     * The thread ticking vanilla's rain (ClientLevel.tickWeatherEffects, wrapped, see MixinClientLevel) while it does,
-     * otherwise null. The rain's hooks (its level in MixinLevel, its splashes and sound in MixinClientLevel) act only
-     * then, and only on that thread: other threads read the rain level too. It needn't be the client's: Async Particles
-     * ticks the rain on a worker. Hooked inside the method itself, they would be lost to a mod that wraps it (Iris on
-     * 1.21.11 wraps the method there).
+     * The thread ticking vanilla's rain (WeatherEffectRenderer.tickRainParticles, wrapped in MixinLevelRenderer) while
+     * it does, otherwise null. The rain's hooks (its level in MixinLevel, its splashes and sound in MixinClientLevel)
+     * act only then, and only on that thread: other threads read the rain level too.
      */
     public static volatile Thread rainTickThread;
+    public static final Guard WEATHER_DEPTH_GUARD = Guard.named("Weather depth copy");
     public static final Guard GROUND_FOG_GUARD = Guard.named("Drawing ground fog");
     public static final Guard WINDOW_FROST_GUARD = Guard.named("Drawing window frost");
     public static final Guard PRECIPITATION_GUARD = Guard.named("Drawing particle rain and snow");

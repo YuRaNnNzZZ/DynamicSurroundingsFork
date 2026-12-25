@@ -264,7 +264,7 @@ public class AuroraHandler extends AbstractClientHandler {
             this.motion.advance(realistic, moment.speed(), time);
             // How high the Earth's shadow is: early and late in the night, the tops of the rays are still sunlit
             var options = this.config.auroraOptions.realistic;
-            var camera = GameUtils.getMC().gameRenderer.mainCamera();
+            var camera = GameUtils.getMC().gameRenderer.getMainCamera();
             var sunAngle = DayCycle.getCelestialAngle(level, camera.position());
             var shadow = RealisticAurora.shadowHeight(sunAngle);
             // And how much a bright moon washes out its faint parts

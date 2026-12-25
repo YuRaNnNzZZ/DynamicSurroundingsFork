@@ -111,7 +111,7 @@ public class RainSurfaceTests {
     @Test
     void theSoundTypeSortsBlocksWithNoTag() {
         assertEquals(RainSurface.METAL, at(Blocks.IRON_BLOCK));
-        assertEquals(RainSurface.METAL, at(Blocks.COPPER_BLOCK.asList().getFirst()));
+        assertEquals(RainSurface.METAL, at(Blocks.COPPER_BLOCK));
         assertEquals(RainSurface.METAL, at(Blocks.ANVIL));
         assertEquals(RainSurface.GLASS, at(Blocks.GLASS));
         assertEquals(RainSurface.GLASS, at(Blocks.ICE));
@@ -120,7 +120,7 @@ public class RainSurfaceTests {
         assertEquals(RainSurface.LEAVES, at(Blocks.CHERRY_LEAVES));
         assertEquals(RainSurface.SOFT, at(Blocks.GRASS_BLOCK));
         assertEquals(RainSurface.SOFT, at(Blocks.SAND));
-        assertEquals(RainSurface.SOFT, at(Blocks.WOOL.pick(DyeColor.WHITE)));
+        assertEquals(RainSurface.SOFT, at(Blocks.WHITE_WOOL));
         // Missed until the blocks dump showed them as hard ground
         assertEquals(RainSurface.WOOD, at(Blocks.CRIMSON_STEM));
         assertEquals(RainSurface.WOOD, at(Blocks.OAK_HANGING_SIGN));
@@ -131,7 +131,7 @@ public class RainSurfaceTests {
         assertEquals(RainSurface.HARD, at(Blocks.RAW_IRON_BLOCK));
         assertEquals(RainSurface.HARD, at(Blocks.STONE));
         assertEquals(RainSurface.HARD, at(Blocks.BRICKS));
-        assertEquals(RainSurface.HARD, at(Blocks.CONCRETE.pick(DyeColor.WHITE)));
+        assertEquals(RainSurface.HARD, at(Blocks.WHITE_CONCRETE));
     }
 
     @Test

@@ -341,7 +341,7 @@ public final class SoundLibrary implements ISoundLibrary {
 
             if (soundFactory.isPresent()) {
                 // Need to force a sound to be selected so we can get the volume
-                soundInstance.getOrResolve(GameUtils.getSoundManager());
+                soundInstance.resolve(GameUtils.getSoundManager());
                 var volumeScale = soundInstance.getVolume();
                 // In the category of the sound it replaces: a player's step stays on the Players slider, a zombie's on
                 // Hostile, as the game's own steps are

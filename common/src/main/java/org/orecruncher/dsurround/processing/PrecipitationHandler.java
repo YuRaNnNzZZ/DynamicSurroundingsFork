@@ -3,19 +3,18 @@
 
 package org.orecruncher.dsurround.processing;
 
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.renderpearl.api.commands.RenderPass;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
-import com.mojang.renderpearl.api.textures.FilterMode;
-import com.mojang.renderpearl.api.textures.GpuSampler;
-import com.mojang.renderpearl.api.textures.GpuTextureView;
+import com.mojang.blaze3d.textures.FilterMode;
+import com.mojang.blaze3d.textures.GpuSampler;
+import com.mojang.blaze3d.textures.GpuTextureView;
 import java.util.function.Consumer;
 import net.minecraft.client.Camera;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ParticleStatus;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
@@ -31,8 +30,6 @@ import org.orecruncher.dsurround.effects.precipitation.AfterRainDrips;
 import org.orecruncher.dsurround.effects.precipitation.DampSpots;
 import org.orecruncher.dsurround.effects.precipitation.DropMeshes;
 import org.orecruncher.dsurround.effects.precipitation.DropScales;
-import org.orecruncher.dsurround.effects.precipitation.GpuDrops;
-import org.orecruncher.dsurround.effects.precipitation.GpuMarks;
 import org.orecruncher.dsurround.effects.precipitation.IColumnSource;
 import org.orecruncher.dsurround.effects.precipitation.Landings;
 import org.orecruncher.dsurround.effects.precipitation.LevelColumns;
@@ -125,13 +122,6 @@ public class PrecipitationHandler extends AbstractClientHandler {
     private final MeshDraw dropDraw = new MeshDraw("rain and snow");
     private final MeshDraw fleckDraw = new MeshDraw("snow flecks");
     private final MeshDraw streakDraw = new MeshDraw("window streaks");
-    // The rain and snow, and the dust, when their quads are made on the GPU
-    private final GpuDrops gpuDrops = new GpuDrops(GpuDrops.Part.DROPS);
-    private final GpuDrops gpuDust = new GpuDrops(GpuDrops.Part.DUST);
-    // What the drops left, likewise
-    private final GpuMarks gpuFlecks = new GpuMarks(GpuMarks.Kind.FLECKS);
-    private final GpuMarks gpuStreaks = new GpuMarks(GpuMarks.Kind.STREAKS);
-    private final GpuMarks gpuSpots = new GpuMarks(GpuMarks.Kind.SPOTS);
     // The drops' ticks run here, while frames are drawn: started each tick and finished at the next (see
     // PrecipitationField.start); one thread, so a step never overlaps the next, and only it uses its random numbers
     private final Executor stepper = Executors.newSingleThreadExecutor(Worker.threadFactory("Precipitation"));
@@ -188,9 +178,6 @@ public class PrecipitationHandler extends AbstractClientHandler {
         // The drops drawn, and what they left, change below: nothing may still be building from them, and what they
         // left is packed again for the GPU by the next build, which can't start before this tick is done
         this.meshes.discard();
-        this.sources().marksChanged();
-        if (!this.config.weatherOptions.precipitation.gpuDrops || !gpuUsable())
-            this.releaseGpu();
         var active = this.isActive();
         if (!active) {
             this.field.clear();
@@ -199,7 +186,7 @@ public class PrecipitationHandler extends AbstractClientHandler {
             this.windowStreaks.clear();
         }
 
-        var camera = GameUtils.getMC().gameRenderer.mainCamera();
+        var camera = GameUtils.getMC().gameRenderer.getMainCamera();
         if (!camera.isInitialized() || !(player.level() instanceof ClientLevel level))
             return;
 
@@ -260,19 +247,6 @@ public class PrecipitationHandler extends AbstractClientHandler {
         this.windowStreaks.clear();
         this.drips.clear();
         this.columns.setLevel(null);
-        this.releaseGpu();
-    }
-
-    /**
-     * Frees what drawing on the GPU holds (its texel buffers, uniform blocks and native staging, a few MB at the widest
-     * range), when it isn't used: made again at its next draw
-     */
-    private void releaseGpu() {
-        this.gpuDrops.close();
-        this.gpuDust.close();
-        this.gpuFlecks.close();
-        this.gpuStreaks.close();
-        this.gpuSpots.close();
     }
 
     /**
@@ -336,17 +310,7 @@ public class PrecipitationHandler extends AbstractClientHandler {
         var options = this.config.weatherOptions;
         return new DropMeshes.Style(this.snowflakes.flakes(GameUtils.getResourceManager()), this.snowflakes.largest(),
                 DSurroundParticleSprites.DUST.sprites(), new DropScales(options.precipitation.rainDropScale / 100F, options.precipitation.snowflakeScale / 100F),
-                RainColor.ofTint(options.precipitation.rainTint), DSurroundParticleSprites.DAMP_SPOT.get(0, 1),
-                options.precipitation.gpuDrops && gpuUsable());
-    }
-
-    /**
-     * Whether everything that can be made on the GPU can be: if any of it can't, all of it is built on the CPU, as the
-     * quads built ahead are all built one way or the other
-     */
-    private static boolean gpuUsable() {
-        return PrecipitationShaders.GPU_DROPS.isUsable() && PrecipitationShaders.GPU_MARKS.isUsable()
-                && PrecipitationShaders.GPU_SPOTS.isUsable();
+                RainColor.ofTint(options.precipitation.rainTint), DSurroundParticleSprites.DAMP_SPOT.get(0, 1));
     }
 
     /**
@@ -358,30 +322,29 @@ public class PrecipitationHandler extends AbstractClientHandler {
     }
 
     /**
-     * Draws the damp spots and the drops, once vanilla's main pass is closed, to the main target. The fog and the
-     * camera's matrices are the frame's.
+     * Draws the damp spots and the drops, in the weather pass, to the weather's target (or the main target). The fog
+     * and the camera's matrices are the frame's.
      */
     private void render() {
         if (!this.replacesWeather())
             return;
 
         var minecraft = GameUtils.getMC();
-        var camera = minecraft.gameRenderer.mainCamera();
+        var camera = minecraft.gameRenderer.getMainCamera();
         var partialTick = minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false);
-        var target = minecraft.gameRenderer.mainRenderTarget();
+        var main = minecraft.getMainRenderTarget();
+        var weather = minecraft.levelRenderer.getWeatherTarget();
+        var target = weather != null ? weather : main;
 
         // For recordings, how much there was to draw: the drops in the area, whatever the storm and range make
         PrecipitationShaders.RENDER_TIMER.time(() -> {
             // Timed on its own, so a wait isn't put down to what is drawn first
             PrecipitationShaders.WAIT_TIMER.time(this.meshes::await);
 
-            // One look for the whole frame: a GPU pipeline failing part way through turns the rest to the CPU from the
-            // next frame, not part of this one, whose quads weren't built ahead for it
             var style = this.style();
             var frame = this.meshes.frame(this.sources(), camera, partialTick, style);
             if (this.dampSpots.count() > 0) {
-                // Drawn by the pipeline that builds them: the one on the GPU, or the CPU's quads
-                var spots = style.gpuDrops() ? PrecipitationShaders.GPU_SPOTS : PrecipitationShaders.DAMP_SPOTS;
+                var spots = PrecipitationShaders.DAMP_SPOTS;
                 if (spots.isUsable())
                     PrecipitationShaders.DAMP_SPOTS_TIMER.time(
                             () -> spots.run(() -> this.drawDampSpots(spots.pipeline(), target, frame), () -> {}),
@@ -392,7 +355,7 @@ public class PrecipitationHandler extends AbstractClientHandler {
             var drops = PrecipitationShaders.DROPS;
             this.dropsDrawn = 0;
             PrecipitationShaders.DROPS_TIMER.time(
-                    () -> drops.run(() -> this.drawDrops(drops.pipeline(), target, frame), () -> {}),
+                    () -> drops.run(() -> this.drawDrops(drops.pipeline(), target, main, frame), () -> {}),
                     () -> this.dropsDrawn);
         }, this.field::count);
     }
@@ -402,84 +365,46 @@ public class PrecipitationHandler extends AbstractClientHandler {
      * and the dust, soft: it reads a copy of the scene's depth, water included. Nothing here writes depth, so the dust
      * goes first, behind the rest.
      */
-    private void drawDrops(RenderPipeline pipeline, RenderTarget target, DropMeshes.Frame frame) {
-        var camera = frame.camera();
-        var partialTick = frame.partialTick();
-        var style = frame.style();
+    private void drawDrops(RenderPipeline pipeline, RenderTarget target, RenderTarget depthSource, DropMeshes.Frame frame) {
         var textures = GameUtils.getTextureManager();
         var lightmap = GameUtils.getMC().gameRenderer.lightmap();
         var lightmapSampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
 
-        this.drawDust(pipeline, target, frame, lightmap, lightmapSampler);
+        this.drawDust(pipeline, target, depthSource, frame, lightmap, lightmapSampler);
 
         // The rain is untextured; the snow is cut from the game's snow texture
         var snow = textures.getTexture(Snowflakes.TEXTURE);
         Consumer<RenderPass> bind = pass -> {
-            pass.setUniform("Sampler0", snow.getTextureView(), snow.getSampler());
-            pass.setUniform("Sampler2", lightmap, lightmapSampler);
+            pass.bindTexture("Sampler0", snow.getTextureView(), snow.getSampler());
+            pass.bindTexture("Sampler2", lightmap, lightmapSampler);
         };
-        if (style.gpuDrops()) {
-            // If it fails, the CPU builds them from the next frame on
-            var gpu = PrecipitationShaders.GPU_DROPS;
-            int before = this.dropsDrawn;
-            PrecipitationShaders.GPU_DROPS_TIMER.time(
-                    () -> gpu.run(() -> this.dropsDrawn += this.gpuDrops.draw(this.field, gpu.pipeline(), target, camera, partialTick, style, bind), () -> {}),
-                    () -> this.dropsDrawn - before);
-        } else {
-            this.dropsDrawn += this.meshes.draw(DropMeshes.Kind.DROPS, frame,
-                    quads -> this.dropDraw.draw(quads, pipeline, target, bind));
-        }
-        var marks = PrecipitationShaders.GPU_MARKS;
+        this.dropsDrawn += this.meshes.draw(DropMeshes.Kind.DROPS, frame,
+                quads -> this.dropDraw.draw(quads, pipeline, target, bind));
         if (this.snowFlecks.count() > 0) {
-            if (style.gpuDrops())
-                marks.run(() -> this.gpuFlecks.draw(this.snowFlecks, marks.pipeline(), target, camera, partialTick, style, bind), () -> {});
-            else
-                this.meshes.draw(DropMeshes.Kind.FLECKS, frame,
-                        quads -> this.fleckDraw.draw(quads, pipeline, target, bind));
+            this.meshes.draw(DropMeshes.Kind.FLECKS, frame,
+                    quads -> this.fleckDraw.draw(quads, pipeline, target, bind));
         }
         if (this.windowStreaks.count() > 0) {
-            PrecipitationShaders.STREAKS_TIMER.time(() -> {
-                if (style.gpuDrops())
-                    marks.run(() -> this.gpuStreaks.draw(this.windowStreaks, marks.pipeline(), target, camera, partialTick, style, bind), () -> {});
-                else
-                    this.meshes.draw(DropMeshes.Kind.STREAKS, frame,
-                            quads -> this.streakDraw.draw(quads, pipeline, target, bind));
-            }, this.windowStreaks::count);
+            PrecipitationShaders.STREAKS_TIMER.time(
+                    () -> this.meshes.draw(DropMeshes.Kind.STREAKS, frame,
+                            quads -> this.streakDraw.draw(quads, pipeline, target, bind)),
+                    this.windowStreaks::count);
         }
     }
 
-    private void drawDust(RenderPipeline pipeline, RenderTarget target, DropMeshes.Frame frame, GpuTextureView lightmap,
-                          GpuSampler lightmapSampler) {
+    private void drawDust(RenderPipeline pipeline, RenderTarget target, RenderTarget depthSource, DropMeshes.Frame frame,
+                          GpuTextureView lightmap, GpuSampler lightmapSampler) {
         if (this.field.dustCount() == 0)
             return;
-        var style = frame.style();
         var atlas = GameUtils.getTextureManager().getTexture(TextureAtlas.LOCATION_PARTICLES);
         // Soft if it can be, reading the scene's depth, water included
         var soft = PrecipitationShaders.DUST;
-        boolean isSoft = soft.isUsable() && SoftParticles.captureDepth(target);
-        if (style.gpuDrops()) {
-            // Soft if both the soft particles and the soft GPU pipeline can be; hard, from the GPU drops' pipeline,
-            // if not. If it fails, the CPU builds the dust from the next frame on.
-            var gpu = PrecipitationShaders.GPU_DROPS;
-            var gpuSoft = PrecipitationShaders.GPU_DUST;
-            boolean softGpu = isSoft && gpuSoft.isUsable();
-            var shader = softGpu ? gpuSoft : gpu;
-            int before = this.dropsDrawn;
-            PrecipitationShaders.GPU_DUST_TIMER.time(
-                    () -> shader.run(() -> this.dropsDrawn += this.gpuDust.draw(this.field, shader.pipeline(), target, frame.camera(), frame.partialTick(), style, pass -> {
-                        pass.setUniform("Sampler0", atlas.getTextureView(), atlas.getSampler());
-                        pass.setUniform("Sampler2", lightmap, lightmapSampler);
-                        if (softGpu)
-                            SoftParticles.bindSoftDepth(pass);
-                    }), () -> {}),
-                    () -> this.dropsDrawn - before);
-            return;
-        }
+        boolean isSoft = soft.isUsable() && SoftParticles.captureDepth(depthSource);
         var dustPipeline = isSoft ? soft.pipeline() : pipeline;
         this.dropsDrawn += this.meshes.draw(DropMeshes.Kind.DUST, frame,
                 quads -> this.dustDraw.draw(quads, dustPipeline, target, pass -> {
-                    pass.setUniform("Sampler0", atlas.getTextureView(), atlas.getSampler());
-                    pass.setUniform("Sampler2", lightmap, lightmapSampler);
+                    pass.bindTexture("Sampler0", atlas.getTextureView(), atlas.getSampler());
+                    pass.bindTexture("Sampler2", lightmap, lightmapSampler);
                     if (isSoft)
                         SoftParticles.bindSoftDepth(pass);
                 }));
@@ -487,12 +412,7 @@ public class PrecipitationHandler extends AbstractClientHandler {
 
     private void drawDampSpots(RenderPipeline pipeline, RenderTarget target, DropMeshes.Frame frame) {
         var atlas = GameUtils.getTextureManager().getTexture(TextureAtlas.LOCATION_PARTICLES);
-        Consumer<RenderPass> bind = pass -> pass.setUniform("Sampler0", atlas.getTextureView(), atlas.getSampler());
-        var style = frame.style();
-        if (style.gpuDrops()) {
-            this.gpuSpots.draw(this.dampSpots, pipeline, target, frame.camera(), frame.partialTick(), style, bind);
-            return;
-        }
+        Consumer<RenderPass> bind = pass -> pass.bindTexture("Sampler0", atlas.getTextureView(), atlas.getSampler());
         this.meshes.draw(DropMeshes.Kind.SPOTS, frame,
                 quads -> this.dampSpotDraw.draw(quads, pipeline, target, bind));
     }
@@ -514,9 +434,6 @@ public class PrecipitationHandler extends AbstractClientHandler {
         float ahead = this.meshes.aheadShare();
         if (!Float.isNaN(ahead))
             text += String.format(Locale.ROOT, ", built ahead %.0f%%", ahead * 100F);
-        // Where the rain, snow and dust's quads are made (see GpuDrops)
-        if (this.config.weatherOptions.precipitation.gpuDrops && PrecipitationShaders.isAvailable())
-            text += gpuUsable() ? ", drops on the GPU" : ", GPU drops failed, built on the CPU";
         if (this.config.weatherOptions.precipitation.enableAfterRainDrips && this.drips.strength() > 0F)
             text += String.format(Locale.ROOT, ", drips %.2f", this.drips.strength());
         event.add(CollectDiagnosticsEvent.Section.Systems, text);

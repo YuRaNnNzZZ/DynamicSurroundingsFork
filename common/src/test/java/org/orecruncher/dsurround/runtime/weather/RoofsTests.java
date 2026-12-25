@@ -49,7 +49,7 @@ public class RoofsTests {
 
     private static final ITagLibrary SHIPPED = tags(Map.of(
             BlockEffectTags.NOT_ROOFS, Set.of(Blocks.OAK_LEAVES, Blocks.OAK_FENCE, Blocks.OAK_FENCE_GATE, Blocks.COBBLESTONE_WALL),
-            BlockEffectTags.OPEN_ROOFS, Set.of(Blocks.GLASS, Blocks.STAINED_GLASS.white(), Blocks.TINTED_GLASS)));
+            BlockEffectTags.OPEN_ROOFS, Set.of(Blocks.GLASS, Blocks.WHITE_STAINED_GLASS, Blocks.TINTED_GLASS)));
 
     private static boolean weather(Block block, ITagLibrary tags) {
         return Roofs.isRoof(EmptyBlockGetter.INSTANCE, POS, block.defaultBlockState(), tags);
@@ -77,7 +77,7 @@ public class RoofsTests {
 
     @Test
     void glassKeepsTheWeatherOutButTheBiomeIsStillHeard() {
-        for (var block : new Block[]{Blocks.GLASS, Blocks.STAINED_GLASS.white(), Blocks.TINTED_GLASS}) {
+        for (var block : new Block[]{Blocks.GLASS, Blocks.WHITE_STAINED_GLASS, Blocks.TINTED_GLASS}) {
             assertTrue(weather(block, SHIPPED), block.toString());
             assertFalse(inside(block, SHIPPED), block.toString());
         }

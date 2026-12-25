@@ -114,7 +114,7 @@ public final class WindService {
             return;
         }
         var level = GameUtils.getWorld().orElseThrow();
-        var camera = client.gameRenderer.mainCamera();
+        var camera = client.gameRenderer.getMainCamera();
         var pos = camera.isInitialized() ? camera.position() : GameUtils.getPlayer().orElseThrow().position();
 
         var rainLevel = this.weatherSimulation.rainLevel(level.getRainLevel(1F));

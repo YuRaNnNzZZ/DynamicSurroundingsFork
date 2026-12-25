@@ -21,7 +21,6 @@ import org.orecruncher.dsurround.effects.clouds.CloudLights;
 import org.orecruncher.dsurround.effects.clouds.CloudRenderer;
 import org.orecruncher.dsurround.effects.clouds.CloudSections;
 import org.orecruncher.dsurround.eventing.CollectDiagnosticsEvent;
-import org.orecruncher.dsurround.eventing.IWorldRender;
 import org.orecruncher.dsurround.lib.GameUtils;
 import org.orecruncher.dsurround.lib.logging.IModLog;
 import org.orecruncher.dsurround.lib.platform.FeatureConflict;
@@ -50,11 +49,6 @@ import java.util.Optional;
  * {@code /dsweather clouds} holds their coverage, and the thickness of the thickest, for seeing how they look.
  */
 public class CloudHandler extends AbstractClientHandler {
-
-    private boolean prepared;
-    private int preparedColor;
-    private Vec3 preparedCamera;
-    private float preparedPartialTick;
 
     /**
      * What /dsweather clouds holds: the coverage, 0 to 1, and the thickness of the thickest in blocks, or NaN for the
@@ -132,17 +126,14 @@ public class CloudHandler extends AbstractClientHandler {
         this.weatherSimulation = weatherSimulation;
         this.dimensionInformation = dimensionInformation;
         this.covers = new LevelCovers(biomeLibrary);
-
-        IWorldRender.EVENT.register(this::render, IWorldRender.CLOUDS);
     }
 
     /**
      * Whether the clouds are the mod's
      */
     public boolean isActive() {
-        // Drawn from the world effects hook: without it vanilla's stay, or there would be none at all
         return this.config.weatherOptions.sky.enableDynamicClouds && !FeatureConflict.DYNAMIC_CLOUDS.isBlocked()
-                && CloudRenderer.isUsable() && OptionalHook.WORLD_EFFECTS.status() != OptionalHook.Status.MISSING
+                && CloudRenderer.isUsable()
                 && GameUtils.isInGame()
                 && GameUtils.getMC().options.cloudStatus().get() != CloudStatus.OFF && this.dimensionInformation.dynamicClouds();
     }
@@ -199,7 +190,7 @@ public class CloudHandler extends AbstractClientHandler {
         this.ticks++;
 
         // The cell the camera is under, in cloud space
-        var camera = GameUtils.getMC().gameRenderer.mainCamera().position();
+        var camera = GameUtils.getMC().gameRenderer.getMainCamera().position();
         int cx = Mth.floor((camera.x - this.drift[0]) / CloudField.CELL);
         int cz = Mth.floor((camera.z - this.drift[1]) / CloudField.CELL);
         int radius = this.radius();
@@ -226,36 +217,16 @@ public class CloudHandler extends AbstractClientHandler {
     }
 
     /**
-     * Whether the clouds drawn this frame are ours, not vanilla's (see MixinCloudRenderer)
-     */
-    public boolean replacesClouds() {
-        return this.isActive() && this.started && this.field.radius() >= 0 && GameUtils.getWorld().orElse(null) instanceof ClientLevel;
-    }
-
-    /**
-     * Keeps what the frame's clouds need, as vanilla prepares its own
+     * Draws the clouds in place of vanilla's (see MixinCloudRenderer)
      *
      * @param color  vanilla's cloud color, 0xAARRGGBB: the light on them for the time of day, from the environment
      * @param camera where the camera is
-     * @return true if ours are drawn in place of vanilla's
+     * @return true if ours were drawn in place of vanilla's
      */
-    public boolean prepare(int color, Vec3 camera, float partialTick) {
-        this.prepared = this.replacesClouds();
-        if (!this.prepared)
+    public boolean render(int color, Vec3 camera, float partialTick) {
+        if (!this.isActive() || !this.started || this.field.radius() < 0
+                || !(GameUtils.getWorld().orElse(null) instanceof ClientLevel level))
             return false;
-        this.preparedColor = color;
-        this.preparedCamera = camera;
-        this.preparedPartialTick = partialTick;
-        return true;
-    }
-
-    private void render() {
-        if (!this.prepared || !(GameUtils.getWorld().orElse(null) instanceof ClientLevel level))
-            return;
-        this.prepared = false;
-        int color = this.preparedColor;
-        Vec3 camera = this.preparedCamera;
-        float partialTick = this.preparedPartialTick;
         double camX = camera.x, camY = camera.y, camZ = camera.z;
 
         // The quads of the cells that changed, every few ticks: a change's fade is timed from when it happened, so
@@ -287,7 +258,7 @@ public class CloudHandler extends AbstractClientHandler {
         var source = this.lightSource;
         if (source != null)
             source.offer(this.lights, partialTick, camX, camY, camZ);
-        CloudRenderer.render(this.sections, offsetX, offsetY, offsetZ, red, green, blue,
+        return CloudRenderer.render(this.sections, offsetX, offsetY, offsetZ, red, green, blue,
                 this.ticks + partialTick - this.sections.epoch(), this.field.radius() * CloudField.CELL, this.lights);
     }
 
@@ -331,6 +302,13 @@ public class CloudHandler extends AbstractClientHandler {
 
     public Optional<Forced> forced() {
         return Optional.ofNullable(this.forced);
+    }
+
+    /**
+     * Whether the clouds drawn this frame are ours, not vanilla's (see MixinCloudRenderer)
+     */
+    public boolean replacesClouds() {
+        return this.isActive() && this.started && this.field.radius() >= 0 && GameUtils.getWorld().orElse(null) instanceof ClientLevel;
     }
 
     /**

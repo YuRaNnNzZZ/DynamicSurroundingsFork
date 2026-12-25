@@ -3,12 +3,12 @@
 
 package org.orecruncher.dsurround.effects.halo;
 
-import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
-import com.mojang.renderpearl.api.pipeline.BlendFactor;
-import com.mojang.renderpearl.api.pipeline.BlendFunction;
-import com.mojang.renderpearl.api.pipeline.ColorTargetState;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
-import com.mojang.renderpearl.api.pipeline.UniformType;
+import com.mojang.blaze3d.pipeline.BlendFunction;
+import com.mojang.blaze3d.pipeline.ColorTargetState;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.platform.DestFactor;
+import com.mojang.blaze3d.platform.SourceFactor;
+import com.mojang.blaze3d.shaders.UniformType;
 import net.minecraft.client.Minecraft;
 import org.joml.Matrix4f;
 import org.orecruncher.dsurround.effects.FrameBlock;
@@ -19,7 +19,7 @@ import org.orecruncher.dsurround.effects.ScreenPasses;
 import org.orecruncher.dsurround.lib.Library;
 
 import java.util.List;
-import java.util.Optional;
+import java.util.OptionalInt;
 
 /**
  * Draws the sun's halo and sun dogs: a pass over the whole screen, after the sky, that takes each pixel's angle from
@@ -31,19 +31,16 @@ import java.util.Optional;
 public final class HaloRenderer {
 
     private static final String INFO = "HaloInfo";
-    private static final BindGroupLayout LAYOUT = BindGroupLayout.builder()
-            .withUniform(INFO, UniformType.UNIFORM_BUFFER)
-            .build();
 
     private static final FrameBlock BLOCK = new FrameBlock("Dynamic Surroundings halo UBO", HaloFrame.VECTORS);
 
     // Light added over the sky, covering part of it (the shader's alpha), as the rainbow's
-    private static final BlendFunction OVER = new BlendFunction(BlendFactor.ONE, BlendFactor.ONE_MINUS_SRC_ALPHA);
+    private static final BlendFunction OVER = new BlendFunction(SourceFactor.ONE, DestFactor.ONE_MINUS_SRC_ALPHA);
 
     // The rainbow's vertex shader: a triangle over the whole screen, from the vertex's index alone. Nothing is tested
     // against or written to the depth buffer
     private static final RenderPipeline PIPELINE = ScreenPasses.pipeline("pipeline/halo", "core/rainbow", "core/halo")
-            .withBindGroupLayout(LAYOUT)
+            .withUniform(INFO, UniformType.UNIFORM_BUFFER)
             .withColorTargetState(new ColorTargetState(OVER))
             .build();
 
@@ -89,8 +86,8 @@ public final class HaloRenderer {
     private static void draw(float celestialAngle, float strength, float sunDogs, Matrix4f viewMatrix, boolean blocky) {
         var frame = HaloFrame.of(celestialAngle, strength, sunDogs, LevelProjection.get(), viewMatrix, blocky);
         var block = BLOCK.write(frame);
-        var screen = Minecraft.getInstance().gameRenderer.mainRenderTarget();
-        ScreenPasses.draw(() -> "Dynamic Surroundings halo", screen.getColorTextureView(), Optional.empty(), PIPELINE,
+        var screen = Minecraft.getInstance().getMainRenderTarget();
+        ScreenPasses.draw(() -> "Dynamic Surroundings halo", screen.getColorTextureView(), OptionalInt.empty(), PIPELINE,
                 pass -> pass.setUniform(INFO, block));
     }
 

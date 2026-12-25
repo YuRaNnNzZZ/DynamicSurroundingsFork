@@ -136,7 +136,7 @@ public class BurningEffect extends EntityEffectBase {
             return;
 
         final float share = GameUtils.getGameSettings().particles().get() == ParticleStatus.ALL ? 1F : 0.5F;
-        final var camera = GameUtils.getMC().gameRenderer.mainCamera().position();
+        final var camera = GameUtils.getMC().gameRenderer.getMainCamera().position();
         final double distanceSq = camera.distanceToSqr(entity.getX(), entity.getY() + height * 0.5D, entity.getZ());
         final float near = distanceShare(distanceSq, this.config.entityEffectRange);
 

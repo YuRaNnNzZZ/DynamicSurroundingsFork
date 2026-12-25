@@ -3,9 +3,9 @@
 
 package org.orecruncher.dsurround.effects;
 
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.SharedConstants;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.Bootstrap;
@@ -39,8 +39,7 @@ public class ModShaderTests {
                 .withLocation(Constants.asId("pipeline/test_shader"))
                 .withVertexShader(Constants.asId("core/test_shader"))
                 .withFragmentShader(Constants.asId("core/test_shader"))
-                .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
-                .withPrimitiveTopology(PrimitiveTopology.QUADS)
+                .withVertexFormat(DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS)
                 .build();
         return new ModShader(pipeline, "the test effect", "nothing will be drawn", log);
     }
@@ -120,8 +119,8 @@ public class ModShaderTests {
         for (var shader : ModShaders.SHADERS) {
             assertTrue(ids.add(shader.id()), "listed twice: " + shader.id());
             var pipeline = shader.pipeline();
-            assertResource(pipeline.getShaders().get(com.mojang.renderpearl.api.pipeline.ShaderType.VERTEX), ".vsh");
-            assertResource(pipeline.getShaders().get(com.mojang.renderpearl.api.pipeline.ShaderType.FRAGMENT), ".fsh");
+            assertResource(pipeline.getVertexShader(), ".vsh");
+            assertResource(pipeline.getFragmentShader(), ".fsh");
         }
         assertEquals(ModShaders.SHADERS.size(), ids.size());
     }

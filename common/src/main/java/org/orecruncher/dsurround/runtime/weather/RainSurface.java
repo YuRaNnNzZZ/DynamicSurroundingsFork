@@ -82,12 +82,12 @@ public enum RainSurface {
             SoundType.CHISELED_BOOKSHELF, SoundType.STEM, SoundType.HANGING_SIGN, SoundType.NETHER_WOOD_HANGING_SIGN,
             SoundType.CHERRY_WOOD_HANGING_SIGN, SoundType.BAMBOO_WOOD_HANGING_SIGN);
     private static final Set<SoundType> LEAVES_SOUNDS = Set.of(SoundType.AZALEA_LEAVES, SoundType.CHERRY_LEAVES,
-            SoundType.POPLAR_LEAVES, SoundType.LEAF_LITTER, SoundType.BIG_DRIPLEAF, SoundType.LILY_PAD,
+            SoundType.LEAF_LITTER, SoundType.BIG_DRIPLEAF, SoundType.LILY_PAD,
             SoundType.AZALEA, SoundType.FLOWERING_AZALEA);
     private static final Set<SoundType> SOFT_SOUNDS = Set.of(SoundType.GRASS, SoundType.WET_GRASS, SoundType.WOOL,
             SoundType.SNOW, SoundType.POWDER_SNOW, SoundType.SAND, SoundType.SUSPICIOUS_SAND, SoundType.GRAVEL,
             SoundType.SUSPICIOUS_GRAVEL, SoundType.MOSS, SoundType.MOSS_CARPET, SoundType.MUD, SoundType.ROOTED_DIRT,
-            SoundType.SOUL_SAND, SoundType.SOUL_SOIL, SoundType.SPONGE, SoundType.WET_SPONGE, SoundType.STRAW_BED,
+            SoundType.SOUL_SAND, SoundType.SOUL_SOIL, SoundType.SPONGE, SoundType.WET_SPONGE,
             SoundType.NYLIUM, SoundType.WART_BLOCK, SoundType.SCULK, SoundType.SLIME_BLOCK, SoundType.HONEY_BLOCK);
 
     private final float volume;

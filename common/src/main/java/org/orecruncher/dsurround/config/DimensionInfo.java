@@ -4,6 +4,7 @@
 package org.orecruncher.dsurround.config;
 
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.phys.Vec3;
 
@@ -114,7 +115,7 @@ public class DimensionInfo {
      */
     private static int vanillaCloudHeight(final Level world) {
         var attributes = world.environmentAttributes();
-        if (attributes.getValue(EnvironmentAttributes.CLOUD_COLOR, Vec3.ZERO).w() == 0F)
+        if (ARGB.alpha(attributes.getValue(EnvironmentAttributes.CLOUD_COLOR, Vec3.ZERO)) == 0)
             return NO_CLOUDS;
         return Mth.floor(attributes.getValue(EnvironmentAttributes.CLOUD_HEIGHT, Vec3.ZERO));
     }

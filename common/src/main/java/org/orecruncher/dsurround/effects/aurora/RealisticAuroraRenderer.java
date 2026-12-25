@@ -3,22 +3,21 @@
 
 package org.orecruncher.dsurround.effects.aurora;
 
+import com.mojang.blaze3d.pipeline.BlendFunction;
+import com.mojang.blaze3d.pipeline.ColorTargetState;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.platform.DestFactor;
+import com.mojang.blaze3d.platform.SourceFactor;
+import com.mojang.blaze3d.shaders.UniformType;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
-import com.mojang.renderpearl.api.pipeline.BlendFactor;
-import com.mojang.renderpearl.api.pipeline.BlendFunction;
-import com.mojang.renderpearl.api.pipeline.ColorTargetState;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
-import com.mojang.renderpearl.api.pipeline.UniformType;
-import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.blaze3d.textures.FilterMode;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
-import org.joml.Vector4f;
-import org.orecruncher.dsurround.effects.FrameBlock;
 import org.orecruncher.dsurround.config.AuroraQuality;
+import org.orecruncher.dsurround.effects.FrameBlock;
 import org.orecruncher.dsurround.effects.LevelProjection;
 import org.orecruncher.dsurround.effects.ModShader;
 import org.orecruncher.dsurround.effects.NoiseTexture;
@@ -28,7 +27,7 @@ import org.orecruncher.dsurround.lib.Library;
 import org.orecruncher.dsurround.profiling.RealisticAuroraSamples;
 
 import java.util.List;
-import java.util.Optional;
+import java.util.OptionalInt;
 
 /**
  * Draws a {@link RealisticAurora}: a pass over the whole screen, after the stars, that follows each pixel's line of
@@ -55,30 +54,24 @@ public final class RealisticAuroraRenderer {
     private static final String INFO = "RealisticAuroraInfo";
     private static final String NOISE_SAMPLER = "NoiseSampler";
     private static final String AURORA_SAMPLER = "AuroraSampler";
-    private static final BindGroupLayout INFO_LAYOUT = BindGroupLayout.builder()
-            .withUniform(INFO, UniformType.UNIFORM_BUFFER)
-            .withUniform(NOISE_SAMPLER, UniformType.COMBINED_IMAGE_SAMPLER)
-            .build();
-    private static final BindGroupLayout COMPOSITE_LAYOUT = BindGroupLayout.builder()
-            .withUniform(AURORA_SAMPLER, UniformType.COMBINED_IMAGE_SAMPLER)
-            .build();
-    private static final Vector4f CLEAR = new Vector4f(0F, 0F, 0F, 0F);
+    private static final int CLEAR = 0;
 
     private static final FrameBlock BLOCK = new FrameBlock("Dynamic Surroundings aurora (realistic) UBO", RealisticAuroraFrame.VECTORS);
 
     // Light adds to what is there: the sky, or (at FAST) the cleared target
-    private static final BlendFunction ADD = new BlendFunction(BlendFactor.ONE, BlendFactor.ONE);
+    private static final BlendFunction ADD = new BlendFunction(SourceFactor.ONE, DestFactor.ONE);
 
     // A triangle over the whole of what it draws to, from the vertex's index alone. Nothing is tested against or
     // written to the depth buffer
     private static final RenderPipeline PIPELINE = ScreenPasses.pipeline("pipeline/aurora_realistic", "core/aurora_realistic", "core/aurora_realistic")
-            .withBindGroupLayout(INFO_LAYOUT)
+            .withUniform(INFO, UniformType.UNIFORM_BUFFER)
+            .withSampler(NOISE_SAMPLER)
             .withColorTargetState(new ColorTargetState(ADD))
             .build();
 
     // Lays the aurora, drawn at a share of the screen's size, over the sky
     private static final RenderPipeline COMPOSITE_PIPELINE = ScreenPasses.pipeline("pipeline/aurora_composite", "core/aurora_composite", "core/aurora_composite")
-            .withBindGroupLayout(COMPOSITE_LAYOUT)
+            .withSampler(AURORA_SAMPLER)
             .withColorTargetState(new ColorTargetState(ADD))
             .build();
 
@@ -163,7 +156,7 @@ public final class RealisticAuroraRenderer {
 
     private static void draw(RealisticAurora aurora, RealisticAurora.Moment moment, RealisticAuroraMotion motion,
                              AuroraQuality quality, float shadow, float washout, float alpha, Matrix4f viewMatrix, float time) {
-        var screen = Minecraft.getInstance().gameRenderer.mainRenderTarget();
+        var screen = Minecraft.getInstance().getMainRenderTarget();
         var fast = quality.scale() > 1;
         RenderTarget target = fast ? REDUCED.of(screen, quality.scale()) : screen;
         var frame = RealisticAuroraFrame.of(aurora, moment, motion, quality, shadow, washout, alpha, LevelProjection.get(), viewMatrix,
@@ -177,15 +170,15 @@ public final class RealisticAuroraRenderer {
         var noiseView = noiseTexture().getTextureView();
         var block = BLOCK.buffer();
         ScreenPasses.draw(() -> "Dynamic Surroundings aurora (realistic)", target.getColorTextureView(),
-                fast ? Optional.of(CLEAR) : Optional.empty(), PIPELINE, pass -> {
+                fast ? OptionalInt.of(CLEAR) : OptionalInt.empty(), PIPELINE, pass -> {
                     pass.setUniform(INFO, block);
-                    pass.setUniform(NOISE_SAMPLER, noiseView, RenderSystem.getSamplerCache().getRepeat(FilterMode.LINEAR));
+                    pass.bindTexture(NOISE_SAMPLER, noiseView, RenderSystem.getSamplerCache().getRepeat(FilterMode.LINEAR));
                 });
 
         if (fast) {
             COMPOSITE.run(() -> ScreenPasses.draw(() -> "Dynamic Surroundings aurora (realistic) composite", screen.getColorTextureView(),
-                    Optional.empty(), COMPOSITE_PIPELINE,
-                    pass -> pass.setUniform(AURORA_SAMPLER, target.getColorTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR))),
+                    OptionalInt.empty(), COMPOSITE_PIPELINE,
+                    pass -> pass.bindTexture(AURORA_SAMPLER, target.getColorTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR))),
                     () -> {});
         }
     }

@@ -3,8 +3,6 @@
 
 package org.orecruncher.dsurround.mixins.core;
 
-import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -57,23 +55,6 @@ public class MixinClientLevel {
     }
 
     /**
-     * Marks vanilla's rain being ticked, for the hooks on what it calls: the rain level (MixinLevel), its splashes and
-     * its sound (below). The method is wrapped, rather than hooked inside: a mod that wraps it moves its body, and hooks
-     * inside it are left with nothing to attach to (Iris does so on 1.21.11). The early order makes this the innermost
-     * wrapper, next to the method's own code, as it has to run on the thread doing the tick: Async Particles' wrapper,
-     * at the default order, hands the rest to a worker, and a mark made outside it would be gone by then.
-     */
-    @WrapMethod(method = "tickWeatherEffects()V", order = 500, require = 0)
-    private void dsurround$rainTick(Operation<Void> original) {
-        MixinHelpers.rainTickThread = Thread.currentThread();
-        try {
-            original.call();
-        } finally {
-            MixinHelpers.rainTickThread = null;
-        }
-    }
-
-    /**
      * While particle rain is drawn, its drops splash where they land, so vanilla's splashes, scattered at random
      * around the player as its rain is ticked (see MixinHelpers.rainTickThread), are left out. Vanilla's rain sound,
      * played from the same tick, is kept.
@@ -118,7 +99,7 @@ public class MixinClientLevel {
                 boolean cameAbove = sound == SoundEvents.WEATHER_RAIN_ABOVE;
                 if (cameAbove || sound == SoundEvents.WEATHER_RAIN) {
                     var minecraft = Minecraft.getInstance();
-                    var camera = BlockPos.containing(minecraft.gameRenderer.mainCamera().position());
+                    var camera = BlockPos.containing(minecraft.gameRenderer.getMainCamera().position());
                     var spot = RainSoundSpots.find(RainSoundSpots.Columns.of(level), camera,
                             minecraft.options.weatherRadius().get(), Randomizer.forThisThread());
                     if (spot != null) {

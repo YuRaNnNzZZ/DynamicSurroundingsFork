@@ -114,7 +114,7 @@ public record RealisticAuroraFrame(Matrix4fc invViewProj, float[] vec4s) impleme
             float y = (row + 0.5F) / SHARE_ROWS * 2F - 1F;
             for (int column = 0; column < SHARE_COLUMNS; column++) {
                 float x = (column + 0.5F) / SHARE_COLUMNS * 2F - 1F;
-                this.invViewProj.transform(near.set(x, y, 1F, 1F));
+                this.invViewProj.transform(near.set(x, y, -1F, 1F));
                 this.invViewProj.transform(far.set(x, y, 0.5F, 1F));
                 float dx = far.x / far.w - near.x / near.w;
                 float dy = far.y / far.w - near.y / near.w;

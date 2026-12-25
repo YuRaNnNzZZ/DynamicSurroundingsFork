@@ -1,5 +1,4 @@
 #version 330
-#extension GL_ARB_separate_shader_objects : require
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2023-2026 OreCruncher - https://github.com/OreCruncher/DynamicSurroundingsFabric
 
@@ -17,11 +16,11 @@
 // color. The ring: a warm block at its edge, then white. The sun dogs, made by crystals that don't tumble, keep their
 // colors: red, orange, then pale stepping down.
 
-#include <dsurround:halo.glsl>
+#moj_import <dsurround:halo.glsl>
 
-layout(location = 0) in vec2 screenPos;
+in vec2 screenPos;
 
-layout(location = 0) out vec4 fragColor;
+out vec4 fragColor;
 
 // A direction, or the one given where there is none: with the sun straight overhead it has no direction across the
 // ground and the blocks no up (at noon with the daylight cycle held, 0/0 made the whole halo NaN: black within 60
@@ -66,7 +65,7 @@ const vec3 HALO_WHITE = vec3(1.0, 0.97, 0.93);
 void main() {
     // The pixel's direction: from one point along its line of sight to another further along it, so view bobbing
     // doesn't swing it (see the realistic aurora's)
-    vec4 near = InvViewProj * vec4(screenPos, 1.0, 1.0);
+    vec4 near = InvViewProj * vec4(screenPos, -1.0, 1.0);
     vec4 far = InvViewProj * vec4(screenPos, 0.5, 1.0);
     vec3 view = normalize(far.xyz / far.w - near.xyz / near.w);
     float toward = dot(view, Sun.xyz);

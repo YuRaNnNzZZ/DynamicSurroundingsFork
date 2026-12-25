@@ -1,5 +1,4 @@
 #version 330
-#extension GL_ARB_separate_shader_objects : require
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2023-2026 OreCruncher - https://github.com/OreCruncher/DynamicSurroundingsFabric
 
@@ -19,14 +18,14 @@
 // Then dimmed and reddened by the air near the horizon, and brought into range so the brightest parts turn a paler
 // green rather than cutting off.
 
-#include <dsurround:aurora_realistic.glsl>
+#moj_import <dsurround:aurora_realistic.glsl>
 
 // A random value a texel, read smoothly between texels and repeating (NoiseTexture)
 uniform sampler2D NoiseSampler;
 
-layout(location = 0) in vec2 screenPos;
+in vec2 screenPos;
 
-layout(location = 0) out vec4 fragColor;
+out vec4 fragColor;
 
 // The noise texture's size, which it repeats at (RealisticAuroraRenderer.NOISE_SIZE)
 const float NOISE_SIZE = 512.0;
@@ -98,7 +97,7 @@ const float FIELD_MEAN = 0.12;
 const float FIELD_GLOW = 0.15;
 const float TWO_PI = 6.2831853;
 
-#include <dsurround:noise.glsl>
+#moj_import <dsurround:noise.glsl>
 
 // How far along a line of sight, going up at the sine mu from the ground, it reaches the height h
 float shell_distance(float mu, float h) {
@@ -369,7 +368,7 @@ void main() {
     // view bobbing is in the projection, and moves the camera a little too, which next to points this close would
     // swing every direction as the player walks. Taken between two points, that cancels; its turning stays, so the
     // aurora sways as the stars do
-    vec4 near = InvViewProj * vec4(screenPos, 1.0, 1.0);
+    vec4 near = InvViewProj * vec4(screenPos, -1.0, 1.0);
     vec4 far = InvViewProj * vec4(screenPos, 0.5, 1.0);
     vec3 view = normalize(far.xyz / far.w - near.xyz / near.w);
     if (view.y < -0.01 || Frame.y <= 0.0) {

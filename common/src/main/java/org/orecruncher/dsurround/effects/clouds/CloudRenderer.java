@@ -3,34 +3,33 @@
 
 package org.orecruncher.dsurround.effects.clouds;
 
+import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.blaze3d.buffers.Std140SizeCalculator;
+import com.mojang.blaze3d.pipeline.BlendFunction;
+import com.mojang.blaze3d.pipeline.ColorTargetState;
+import com.mojang.blaze3d.pipeline.DepthStencilState;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.platform.CompareOp;
+import com.mojang.blaze3d.shaders.UniformType;
+import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.renderpearl.api.GpuFormat;
-import com.mojang.renderpearl.api.buffers.GpuBuffer;
-import com.mojang.renderpearl.api.commands.RenderPass;
-import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
-import com.mojang.renderpearl.api.pipeline.BlendFunction;
-import com.mojang.renderpearl.api.pipeline.ColorTargetState;
-import com.mojang.renderpearl.api.pipeline.CompareOp;
-import com.mojang.renderpearl.api.pipeline.DepthStencilState;
-import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
-import com.mojang.renderpearl.api.pipeline.UniformType;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.BindGroupLayouts;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.system.MemoryStack;
 import org.orecruncher.dsurround.Constants;
 import org.orecruncher.dsurround.effects.ModShader;
 import org.orecruncher.dsurround.effects.RenderTimer;
+import org.orecruncher.dsurround.effects.Transforms;
 import org.orecruncher.dsurround.lib.Library;
 
 import java.nio.ByteBuffer;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.OptionalInt;
 
 /**
  * Draws the clouds from their {@link CloudSections}: the sections' vertices are uploaded to vertex buffers when they
@@ -55,13 +54,10 @@ public final class CloudRenderer {
         CLOUD_INFO_SIZE = size.get();
     }
 
-    private static final BindGroupLayout CLOUD_INFO_LAYOUT = BindGroupLayout.builder()
-            .withUniform(CLOUD_INFO, UniformType.UNIFORM_BUFFER)
-            .build();
-    private static final ColorTargetState NO_COLOR = new ColorTargetState(Optional.empty(), GpuFormat.RGBA8_UNORM, ColorTargetState.WRITE_NONE);
-    // Reversed depth: nearer is greater
-    private static final DepthStencilState WRITE_DEPTH = new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, true);
-    private static final DepthStencilState TEST_DEPTH = new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false);
+    private static final ColorTargetState NO_COLOR = new ColorTargetState(Optional.empty(), ColorTargetState.WRITE_NONE);
+    // Standard depth: nearer is less
+    private static final DepthStencilState WRITE_DEPTH = new DepthStencilState(CompareOp.LESS_THAN_OR_EQUAL, true);
+    private static final DepthStencilState TEST_DEPTH = new DepthStencilState(CompareOp.LESS_THAN_OR_EQUAL, false);
 
     /**
      * The settled part's depth, and no color
@@ -118,13 +114,12 @@ public final class CloudRenderer {
                 .withLocation(Constants.asId(location))
                 .withVertexShader(Constants.asId("core/clouds"))
                 .withFragmentShader(Constants.asId("core/clouds"))
-                .withBindGroupLayout(BindGroupLayouts.GLOBALS)
-                .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
-                .withBindGroupLayout(BindGroupLayouts.PROJECTION)
-                .withBindGroupLayout(BindGroupLayouts.FOG)
-                .withBindGroupLayout(CLOUD_INFO_LAYOUT)
-                .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
-                .withPrimitiveTopology(PrimitiveTopology.QUADS);
+                .withUniform("Globals", UniformType.UNIFORM_BUFFER)
+                .withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER)
+                .withUniform("Projection", UniformType.UNIFORM_BUFFER)
+                .withUniform("Fog", UniformType.UNIFORM_BUFFER)
+                .withUniform(CLOUD_INFO, UniformType.UNIFORM_BUFFER)
+                .withVertexFormat(DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS);
     }
 
     /**
@@ -190,13 +185,14 @@ public final class CloudRenderer {
         }
 
         var minecraft = Minecraft.getInstance();
-        var target = minecraft.gameRenderer.mainRenderTarget();
-        var transforms = RenderSystem.getDynamicUniforms().writeTransform(RenderSystem.getModelViewMatrixCopy());
-        var indices = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
+        var cloudsTarget = minecraft.levelRenderer.getCloudsTarget();
+        var target = cloudsTarget != null ? cloudsTarget : minecraft.getMainRenderTarget();
+        var transforms = Transforms.camera();
+        var indices = RenderSystem.getSequentialBuffer(VertexFormat.Mode.QUADS);
         var indexBuffer = indices.getBuffer(6 * Math.max(settledQuads, changingQuads));
 
         try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder()
-                .createRenderPass(() -> "Dynamic Surroundings clouds", target.getColorTextureView(), Optional.empty(),
+                .createRenderPass(() -> "Dynamic Surroundings clouds", target.getColorTextureView(), OptionalInt.empty(),
                         target.getDepthTextureView(), OptionalDouble.empty())) {
             RenderSystem.bindDefaultUniforms(pass);
             pass.setUniform("DynamicTransforms", transforms);
@@ -204,17 +200,17 @@ public final class CloudRenderer {
             pass.setIndexBuffer(indexBuffer, indices.type());
             if (settledQuads > 0 && settled != null) {
                 // Their depth, then their color where they are nearest
-                pass.setVertexBuffer(0, settled.slice());
-                pass.setPipeline(RenderSystem.getCompiledPipeline(DEPTH.pipeline()));
-                pass.drawIndexed(6 * settledQuads, 1, 0, 0, 0);
-                pass.setPipeline(RenderSystem.getCompiledPipeline(SETTLED.pipeline()));
-                pass.drawIndexed(6 * settledQuads, 1, 0, 0, 0);
+                pass.setVertexBuffer(0, settled);
+                pass.setPipeline(DEPTH.pipeline());
+                pass.drawIndexed(0, 0, 6 * settledQuads, 1);
+                pass.setPipeline(SETTLED.pipeline());
+                pass.drawIndexed(0, 0, 6 * settledQuads, 1);
             }
             if (changingQuads > 0 && changing != null) {
                 // Over them, fading, writing no depth
-                pass.setVertexBuffer(0, changing.slice());
-                pass.setPipeline(RenderSystem.getCompiledPipeline(CHANGING.pipeline()));
-                pass.drawIndexed(6 * changingQuads, 1, 0, 0, 0);
+                pass.setVertexBuffer(0, changing);
+                pass.setPipeline(CHANGING.pipeline());
+                pass.drawIndexed(0, 0, 6 * changingQuads, 1);
             }
         }
         RENDER_TIMER.count(settledQuads + changingQuads);

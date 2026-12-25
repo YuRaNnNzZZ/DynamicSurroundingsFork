@@ -3,24 +3,23 @@
 
 package org.orecruncher.dsurround.effects.particles;
 
+import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.blaze3d.buffers.Std140SizeCalculator;
+import com.mojang.blaze3d.pipeline.BlendFunction;
+import com.mojang.blaze3d.pipeline.ColorTargetState;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.platform.DestFactor;
+import com.mojang.blaze3d.platform.SourceFactor;
+import com.mojang.blaze3d.shaders.UniformType;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.renderpearl.api.buffers.GpuBuffer;
-import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
-import com.mojang.renderpearl.api.pipeline.BlendFactor;
-import com.mojang.renderpearl.api.pipeline.BlendFunction;
-import com.mojang.renderpearl.api.pipeline.ColorTargetState;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
-import com.mojang.renderpearl.api.pipeline.UniformType;
 import net.minecraft.client.Minecraft;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 import org.lwjgl.system.MemoryStack;
 import org.orecruncher.dsurround.Client;
-import org.orecruncher.dsurround.Constants;
 import org.orecruncher.dsurround.effects.LevelProjection;
 import org.orecruncher.dsurround.effects.ModShader;
 import org.orecruncher.dsurround.effects.RenderTimer;
@@ -29,7 +28,7 @@ import org.orecruncher.dsurround.lib.Library;
 
 import java.util.Arrays;
 import java.util.List;
-import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
@@ -60,17 +59,14 @@ public final class PointLights {
     }
 
     private static final Matrix4f INV_PROJECTION = new Matrix4f();
-    private static final BindGroupLayout POINT_LIGHT_LAYOUT = BindGroupLayout.builder()
-            .withUniform(POINT_LIGHT_INFO, UniformType.UNIFORM_BUFFER)
-            .withUniform(SoftParticles.DEPTH_SAMPLER, UniformType.COMBINED_IMAGE_SAMPLER)
-            .build();
 
     // All the frame's lights in one pass, two triangles over the part of the screen they can light between them. The
     // shader finds what each light reaches itself, so nothing is tested against depth. It gives the light already
     // scaled by its strength, and both are simply added.
     private static final RenderPipeline PIPELINE = ScreenPasses.pipeline("pipeline/point_light", "core/point_light", "core/point_light")
-            .withBindGroupLayout(POINT_LIGHT_LAYOUT)
-            .withColorTargetState(new ColorTargetState(new BlendFunction(BlendFactor.ONE, BlendFactor.ONE)))
+            .withUniform(POINT_LIGHT_INFO, UniformType.UNIFORM_BUFFER)
+            .withSampler(SoftParticles.DEPTH_SAMPLER)
+            .withColorTargetState(new ColorTargetState(new BlendFunction(SourceFactor.ONE, DestFactor.ONE)))
             .build();
     // Two triangles
     private static final int VERTICES = 6;
@@ -176,7 +172,7 @@ public final class PointLights {
         if ((count + 1) * STRIDE > lights.length)
             lights = Arrays.copyOf(lights, lights.length * 2);
         int i = count * STRIDE;
-        var camera = Minecraft.getInstance().gameRenderer.mainCamera().position();
+        var camera = Minecraft.getInstance().gameRenderer.getMainCamera().position();
         lights[i] = (float) (x - camera.x);
         lights[i + 1] = (float) (y - camera.y);
         lights[i + 2] = (float) (z - camera.z);
@@ -212,12 +208,12 @@ public final class PointLights {
         if (FRAME.count() == 0)
             return;
         var projection = LevelProjection.get();
-        FRAME.place(RenderSystem.getModelViewMatrixCopy(), projection);
+        FRAME.place(new Matrix4f(RenderSystem.getModelViewMatrix()), projection);
         if (FRAME.placedCount() == 0)
             return;
         pack(projection);
         var info = lightInfo;
-        ScreenPasses.draw(() -> "Dynamic Surroundings point lights", target.getColorTextureView(), Optional.empty(), PIPELINE, VERTICES, pass -> {
+        ScreenPasses.draw(() -> "Dynamic Surroundings point lights", target.getColorTextureView(), OptionalInt.empty(), PIPELINE, VERTICES, pass -> {
             SoftParticles.bindSceneDepth(pass);
             pass.setUniform(POINT_LIGHT_INFO, info);
         });
@@ -235,7 +231,7 @@ public final class PointLights {
         try (var stack = MemoryStack.stackPush()) {
             var builder = Std140Builder.onStack(stack, POINT_LIGHT_INFO_SIZE)
                     .putMat4f(INV_PROJECTION.set(projection).invert())
-                    .putVec4(device.getDeviceInfo().isZZeroToOne() ? 1F : 0F, placed, 0F, 0F)
+                    .putVec4(device.isZZeroToOne() ? 1F : 0F, placed, 0F, 0F)
                     .putVec4(FRAME.area(0), FRAME.area(1), FRAME.area(2), FRAME.area(3));
             for (int l = 0; l < PointLightFrame.MAX_DRAWN; l++) {
                 for (int v = 0; v < LIGHT_VEC4S; v++) {

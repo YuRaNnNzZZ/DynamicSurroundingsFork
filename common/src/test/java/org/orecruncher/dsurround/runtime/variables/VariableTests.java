@@ -74,11 +74,26 @@ public class VariableTests {
 
     // ---- biome.getPrecipitationType -------------------------------------------------------------------------------
 
+    // Serene Seasons 26.1.2.0.8 mixes into Biome.hasPrecipitation() and reads Minecraft.getInstance().level, which
+    // is null in unit tests. Production reads climateSettings directly through Architectury's BiomeHooks.
+    private static boolean climateHasPrecipitation(Biome biome) {
+        try {
+            var field = Biome.class.getDeclaredField("climateSettings");
+            field.setAccessible(true);
+            var settings = field.get(biome);
+            var method = settings.getClass().getMethod("hasPrecipitation");
+            method.setAccessible(true);
+            return (boolean) method.invoke(settings);
+        } catch (ReflectiveOperationException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
     @Test
     void biomeRulesSeeTheBiomesOwnPrecipitation() {
         // Regression: biome rules looked precipitation up where the player stood when the libraries reloaded, so
         // altitude (or being at the menu) changed what a rule decided
-        var variables = BiomeVariables.forBiomeRules(null, Biome::hasPrecipitation);
+        var variables = BiomeVariables.forBiomeRules(null, VariableTests::climateHasPrecipitation);
 
         variables.setBiome(biome(true, 0.8F), null);
         assertEquals("RAIN", variables.getPrecipitationType());
@@ -94,7 +109,7 @@ public class VariableTests {
     void biomeRulePrecipitationNeedsNoWorld() {
         // Seasons mods change Biome.getPrecipitationAt() to read the client's level, which isn't there at the menu
         // (or in this test, which has Serene Seasons on the classpath). Rules work from the biome alone.
-        var variables = BiomeVariables.forBiomeRules(null, Biome::hasPrecipitation);
+        var variables = BiomeVariables.forBiomeRules(null, VariableTests::climateHasPrecipitation);
         variables.setBiome(biome(true, 0.8F), null);
         assertDoesNotThrow(variables::getPrecipitationType);
     }

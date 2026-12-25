@@ -3,8 +3,9 @@
 
 package org.orecruncher.dsurround.effects;
 
-import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.SharedConstants;
 import net.minecraft.server.Bootstrap;
 import org.junit.jupiter.api.Test;
@@ -14,7 +15,6 @@ import org.orecruncher.dsurround.effects.groundfog.GroundFogVolume;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -52,10 +52,9 @@ public class ScreenPassesTests {
         CinematicAuroraRenderer.SHADERS.forEach(shader -> pipelines.add(shader.pipeline()));
         assertFalse(pipelines.isEmpty());
         for (var pipeline : pipelines) {
-            assertEquals(PrimitiveTopology.TRIANGLES, pipeline.getPrimitiveTopology(), pipeline.getLocation().toString());
+            assertEquals(VertexFormat.Mode.TRIANGLES, pipeline.getVertexFormatMode(), pipeline.getLocation().toString());
             assertFalse(pipeline.isCull(), pipeline.getLocation().toString());
-            // Its slots for vertex buffers are all empty
-            assertTrue(pipeline.getVertexFormatBindings().stream().allMatch(Objects::isNull), pipeline.getLocation() + " takes no vertices");
+            assertEquals(DefaultVertexFormat.EMPTY, pipeline.getVertexFormat(), pipeline.getLocation() + " takes no vertices");
         }
     }
 }

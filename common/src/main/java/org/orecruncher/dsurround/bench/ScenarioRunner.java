@@ -105,10 +105,9 @@ public final class ScenarioRunner {
     private final JsonArray runResults = new JsonArray();
     private final Map<String, SceneLocations.Location> sessionScenes = new HashMap<>();
     // What a command says when it fails only because there was nothing to change: a scene's building commands, once
-    // the scene is built, and a setup's gamerule or time already at its value (26.3 calls that a failure)
+    // the scene is built
     static final Set<String> NOTHING_TO_CHANGE = Set.of("commands.fill.failed", "commands.setblock.failed",
-            "commands.clone.failed", "argument.entity.notfound.entity", "commands.gamerule.not_set",
-            "commands.time.set.already_at_time", "commands.time.set.already_at_time_marker");
+            "commands.clone.failed", "argument.entity.notfound.entity");
     // The boats kept going in this scene, how fast and around where
     private double boatSpeed;
     // How fast the player is flown east in this scene, and how high: over the mountains and trees
@@ -195,7 +194,7 @@ public final class ScenarioRunner {
         this.step("open the world", this::openWorld, 0);
         this.step("wait for the world", () -> {
             var mc = Minecraft.getInstance();
-            return mc.player != null && mc.level != null && mc.getSingleplayerServer() != null && mc.gui.screen() == null;
+            return mc.player != null && mc.level != null && mc.getSingleplayerServer() != null && mc.screen == null;
         }, OPEN_SECONDS * TICKS_PER_SECOND);
         this.step("set up the session", this::setUpSession, 0);
     }
@@ -251,9 +250,9 @@ public final class ScenarioRunner {
         mc.options.onboardAccessibility = false;
         mc.options.pauseOnLostFocus = false;
         mc.options.inactivityFpsLimit().set(InactivityFpsLimit.MINIMIZED);
-        if (mc.gui.overlay() != null || mc.level != null || mc.gui.screen() == null)
+        if (mc.getOverlay() != null || mc.level != null || mc.screen == null)
             return false;
-        var screen = mc.gui.screen();
+        var screen = mc.screen;
         if (!(screen instanceof TitleScreen) && !screen.getClass().getSimpleName().contains("Onboarding")) {
             if (screen != this.waitingScreen) {
                 this.waitingScreen = screen;
@@ -467,17 +466,15 @@ public final class ScenarioRunner {
             // ticks, so a frame is drawn without it, then taken and the HUD shown again. The scene's shot commands run
             // as the HUD is hidden, and the shot waits their delay
             if (this.scenario.screenshot() && !arrival.shot && Profiler.state() == Profiler.State.RECORDING) {
-                var hud = Minecraft.getInstance().gui.hud;
+                var options = Minecraft.getInstance().options;
                 if (arrival.shotTick == 0) {
                     arrival.shotTick = this.stepTicks;
-                    if (!hud.isHidden())
-                        hud.toggle();
+                    options.hideGui = true;
                     for (var command : scene.shotCommands())
                         this.command(command);
                 } else if (this.stepTicks >= arrival.shotTick + Math.max(2, scene.shotDelay())) {
                     this.screenshot(tag, result);
-                    if (hud.isHidden())
-                        hud.toggle();
+                    options.hideGui = false;
                     arrival.shot = true;
                 }
             }
@@ -542,7 +539,7 @@ public final class ScenarioRunner {
     private void screenshot(String tag, JsonObject result) {
         var name = tag + ".png";
         // Written to <results>/screenshots
-        Screenshot.grab(this.results.toFile(), name, Minecraft.getInstance().gameRenderer.mainRenderTarget(), 1, message -> {});
+        Screenshot.grab(this.results.toFile(), name, Minecraft.getInstance().getMainRenderTarget(), 1, message -> {});
         result.addProperty("screenshot", "screenshots/" + name);
     }
 

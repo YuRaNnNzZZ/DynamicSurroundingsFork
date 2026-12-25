@@ -1,5 +1,4 @@
 #version 330
-#extension GL_ARB_separate_shader_objects : require
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2023-2026 OreCruncher - https://github.com/OreCruncher/DynamicSurroundingsFabric
 
@@ -9,14 +8,10 @@
 //
 // SOFT_DISTANCE, set by the pipeline, is how far in front of what is behind it, in blocks, the particle is at full
 // strength.
-//
-// The same shader draws in Improved Transparency's stages (OIT, set by the pipeline), as vanilla's does. A flame's
-// pipeline also sets OIT_ADDITIVE: it adds its light and hides nothing behind it.
 
-#include <minecraft:fog.glsl>
-#include <minecraft:dynamictransforms.glsl>
-#include <minecraft:projection.glsl>
-#include <minecraft:oit.glsl>
+#moj_import <minecraft:fog.glsl>
+#moj_import <minecraft:dynamictransforms.glsl>
+#moj_import <minecraft:projection.glsl>
 
 uniform sampler2D Sampler0;
 // A copy of the scene's depth, made just before the particles are drawn
@@ -27,16 +22,14 @@ layout(std140) uniform SoftParticleInfo {
     float DepthZeroToOne;
 };
 
-layout(location = 0) in float sphericalVertexDistance;
-layout(location = 1) in float cylindricalVertexDistance;
-layout(location = 2) in vec2 texCoord0;
-layout(location = 3) in vec4 vertexColor;
+in float sphericalVertexDistance;
+in float cylindricalVertexDistance;
+in vec2 texCoord0;
+in vec4 vertexColor;
 
-#ifndef OIT_ALPHA_ONLY
-layout(location = 0) out vec4 fragColor;
-#endif
+out vec4 fragColor;
 
-#include <dsurround:view_distance.glsl>
+#moj_import <dsurround:view_distance.glsl>
 
 void main() {
     vec4 texel = texture(Sampler0, texCoord0);
@@ -53,27 +46,5 @@ void main() {
     float particleDistance = view_distance(gl_FragCoord.z);
     color.a *= clamp((sceneDistance - particleDistance) / SOFT_DISTANCE, 0.0, 1.0);
 
-    #ifdef OIT
-    // Every stage has to drop what the depth bounds stage does (executeAlphaOnlyPhase): where only that one does, the
-    // composite writes the far plane to the depth, a hole in the terrain that clouds show through
-    if (color.a < 0.01) {
-        discard;
-    }
-    #endif
-
-    #ifdef OIT_ALPHA_ONLY
-    #ifdef OIT_ADDITIVE
-    // At full alpha the depth bounds would take it for something opaque, and what is behind it would be dropped
-    color.a = min(color.a, 0.98);
-    #endif
-    executeAlphaOnlyPhase(gl_FragCoord.z, color.a);
-    #else
-    #ifdef OIT_ACCUMULATE
-    color = sampleColorForAccumulation(color);
-    vec4 fogColor = vec4(FogColor.rgb * color.a, FogColor.a);
-    #else
-    vec4 fogColor = FogColor;
-    #endif
-    fragColor = apply_fog(color, sphericalVertexDistance, cylindricalVertexDistance, FogEnvironmentalStart, FogEnvironmentalEnd, FogRenderDistanceStart, FogRenderDistanceEnd, fogColor);
-    #endif
+    fragColor = apply_fog(color, sphericalVertexDistance, cylindricalVertexDistance, FogEnvironmentalStart, FogEnvironmentalEnd, FogRenderDistanceStart, FogRenderDistanceEnd, FogColor);
 }

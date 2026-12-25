@@ -1,5 +1,4 @@
 #version 330
-#extension GL_ARB_separate_shader_objects : require
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2023-2026 OreCruncher - https://github.com/OreCruncher/DynamicSurroundingsFabric
 
@@ -10,18 +9,18 @@
 // The shade is in the red. With DEPTH_ONLY defined it writes only the figure's depth, where enough of it shows, so the
 // color pass after sees only its nearest faces. Fog fades it as it does anything else.
 
-#include <minecraft:fog.glsl>
+#moj_import <minecraft:fog.glsl>
 
 uniform sampler2D Sampler0;
 uniform sampler2D Sampler1;
 uniform sampler2D Sampler2;
 
-layout(location = 0) in vec2 texCoord0;
-layout(location = 1) in vec4 vertexColor;
-layout(location = 2) in float sphericalVertexDistance;
-layout(location = 3) in float cylindricalVertexDistance;
+in vec2 texCoord0;
+in vec4 vertexColor;
+in float sphericalVertexDistance;
+in float cylindricalVertexDistance;
 
-layout(location = 0) out vec4 fragColor;
+out vec4 fragColor;
 
 // Below this much showing, a part writes no depth: the faded legs don't hide what is behind them
 const float DEPTH_CUTOFF = 0.12;

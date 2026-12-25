@@ -34,7 +34,7 @@ public final class ModShaders {
                     AuroraRenderer.SHADER,
                     PointLights.SHADER),
             Stream.of(PrecipitationShaders.SHADERS, FrostRenderer.SHADERS, GroundFogVolume.SHADERS, RealisticAuroraRenderer.SHADERS, CinematicAuroraRenderer.SHADERS, RainbowRenderer.SHADERS, HaloRenderer.SHADERS,
-                    LightningRenderer.SHADERS, CloudRenderer.SHADERS, ApparitionRenderer.SHADERS, SoftParticles.oitShaders()).flatMap(List::stream)).toList();
+                    LightningRenderer.SHADERS, CloudRenderer.SHADERS, ApparitionRenderer.SHADERS).flatMap(List::stream)).toList();
 
     private ModShaders() {
     }

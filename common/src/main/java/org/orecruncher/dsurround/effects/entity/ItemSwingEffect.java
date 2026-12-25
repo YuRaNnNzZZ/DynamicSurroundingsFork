@@ -33,12 +33,12 @@ public class ItemSwingEffect extends EntityEffectBase {
 
         // Don't use entity.isBlocking() - it has a 5 tick delay which would cause the
         // animation and the sound play to be out of sync.
-        var isTriggered = entity.getSwingAnimation(1F) > 0 || looksToBeBlocking(entity);
+        var isTriggered = entity.getAttackAnim(1F) > 0 || looksToBeBlocking(entity);
 
         if (isTriggered) {
             if (!this.isSwinging) {
                 ItemStack currentItem;
-                if (entity.isSwinging())
+                if (entity.swinging)
                     currentItem = entity.getItemInHand(InteractionHand.MAIN_HAND);
                 else
                     currentItem = entity.getUseItem();

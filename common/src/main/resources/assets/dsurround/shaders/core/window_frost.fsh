@@ -1,5 +1,4 @@
 #version 330
-#extension GL_ARB_separate_shader_objects : require
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2023-2026 OreCruncher - https://github.com/OreCruncher/DynamicSurroundingsFabric
 
@@ -13,27 +12,27 @@
 // Drawn after the translucent blocks with no depth test of its own: tested
 // here against a copy of the scene's depth from before them, so water or stained glass in front of the frost doesn't
 // hide it, while what is solid still does. Both depths come from the same projection, so they are compared as they are
-// (the depth is reversed: nearer is larger).
+// (standard depth: nearer is smaller).
 
-#include <minecraft:fog.glsl>
-#include <minecraft:dynamictransforms.glsl>
+#moj_import <minecraft:fog.glsl>
+#moj_import <minecraft:dynamictransforms.glsl>
 
 uniform sampler2D Sampler0;
 uniform sampler2D DepthSampler;
 
-layout(location = 0) in float sphericalVertexDistance;
-layout(location = 1) in float cylindricalVertexDistance;
-layout(location = 2) in vec2 texCoord0;
-layout(location = 3) in vec4 vertexColor;
+in float sphericalVertexDistance;
+in float cylindricalVertexDistance;
+in vec2 texCoord0;
+in vec4 vertexColor;
 
-layout(location = 0) out vec4 fragColor;
+out vec4 fragColor;
 
 // How solid the haze and the brightest crystals are
 const float HAZE_ALPHA = 0.3;
 const float CRYSTAL_ALPHA = 0.85;
 
 void main() {
-    if (gl_FragCoord.z < texelFetch(DepthSampler, ivec2(gl_FragCoord.xy), 0).r) {
+    if (gl_FragCoord.z > texelFetch(DepthSampler, ivec2(gl_FragCoord.xy), 0).r) {
         discard;
     }
     float grown = vertexColor.a;
